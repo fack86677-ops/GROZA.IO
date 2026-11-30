@@ -1,0 +1,19 @@
+{
+  "name": "Groza",
+  "short_name": "Groza",
+  "icons": [
+    {
+      "src": "/favicon-groza.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/app/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ],
+  "theme_color": "#6366f1",
+  "background_color": "#09090b",
+  "display": "standalone"
+}

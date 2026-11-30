@@ -1,0 +1,4 @@
+
+!function(){try{var e="undefined"!=typeof window?window:"undefined"!=typeof global?global:"undefined"!=typeof globalThis?globalThis:"undefined"!=typeof self?self:{},n=(new e.Error).stack;n&&(e._sentryDebugIds=e._sentryDebugIds||{},e._sentryDebugIds[n]="aa8c938c-6315-5dc5-be99-d7171d22109c")}catch(e){}}();
+import{n as e}from"./dist-CmmY6pGV.js";var t=class extends e{async getAppUpdateInfo(){throw Error(`Web platform is not supported.`)}async openAppStore(){throw Error(`Web platform is not supported.`)}async performImmediateUpdate(){throw Error(`Web platform is not supported.`)}async startFlexibleUpdate(){throw Error(`Web platform is not supported.`)}async completeFlexibleUpdate(){throw Error(`Web platform is not supported.`)}};export{t as AppUpdateWeb};
+//# debugId=aa8c938c-6315-5dc5-be99-d7171d22109c

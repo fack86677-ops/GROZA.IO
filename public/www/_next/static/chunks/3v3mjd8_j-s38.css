@@ -1,0 +1,218 @@
+.LegalNote-module__5kt2va__note {
+  box-sizing:border-box;
+  background-color:#ffffff0f;
+  border-radius:16px;
+  flex-flow:row;
+  gap:16px;
+  width:100%;
+  margin:40px 0 0;
+  padding:24px;
+  display:flex;
+  position:relative
+}
+
+.LegalNote-module__5kt2va__note:after {
+  content:"";
+  box-sizing:border-box;
+  border-radius:inherit;
+  pointer-events:none;
+  border:1px solid #ffffff17;
+  position:absolute;
+  inset:0
+}
+
+.LegalNote-module__5kt2va__icon {
+  color:#6366f1;
+  flex:none;
+  width:22px;
+  height:22px;
+  display:block
+}
+
+.LegalNote-module__5kt2va__body {
+  flex-flow:column;
+  gap:6px;
+  min-width:0;
+  display:flex
+}
+
+.LegalNote-module__5kt2va__note .LegalNote-module__5kt2va__body .LegalNote-module__5kt2va__title {
+  letter-spacing:normal;
+  color:#fff;
+  margin:0;
+  font-family:Inter,Inter Placeholder,sans-serif;
+  font-size:16px;
+  font-weight:600;
+  line-height:1.4em
+}
+
+.LegalNote-module__5kt2va__note .LegalNote-module__5kt2va__body .LegalNote-module__5kt2va__text {
+  letter-spacing:normal;
+  color:#ffffffb3;
+  margin:0;
+  font-family:Inter,Inter Placeholder,sans-serif;
+  font-size:15px;
+  font-weight:400;
+  line-height:24px
+}
+
+.LegalSteps-module__aBxjkG__callout {
+  box-sizing:border-box;
+  background-color:#6366f11f;
+  border-radius:16px;
+  flex-flow:column;
+  width:100%;
+  margin:20px 0 0;
+  padding:24px;
+  display:flex;
+  position:relative
+}
+
+.LegalSteps-module__aBxjkG__callout:after {
+  content:"";
+  box-sizing:border-box;
+  border-radius:inherit;
+  pointer-events:none;
+  border:1px solid #6366f152;
+  position:absolute;
+  inset:0
+}
+
+.LegalSteps-module__aBxjkG__callout .LegalSteps-module__aBxjkG__list {
+  counter-reset:legal-step;
+  width:100%;
+  margin:0;
+  padding:0;
+  list-style:none;
+  display:block
+}
+
+.LegalSteps-module__aBxjkG__callout .LegalSteps-module__aBxjkG__list .LegalSteps-module__aBxjkG__item+.LegalSteps-module__aBxjkG__item {
+  margin-top:22.4px
+}
+
+.LegalSteps-module__aBxjkG__list .LegalSteps-module__aBxjkG__item {
+  counter-increment:legal-step;
+  letter-spacing:normal;
+  color:#fff;
+  margin:0;
+  padding:0 0 0 21.11px;
+  font-family:Inter,Inter Placeholder,sans-serif;
+  font-size:16px;
+  font-weight:600;
+  line-height:1.4em;
+  position:relative
+}
+
+.LegalSteps-module__aBxjkG__list .LegalSteps-module__aBxjkG__itemText {
+  font:inherit;
+  color:inherit;
+  margin:0;
+  padding:0;
+  display:block
+}
+
+.LegalSteps-module__aBxjkG__list .LegalSteps-module__aBxjkG__item:before {
+  content:counter(legal-step) ".";
+  font:inherit;
+  color:inherit;
+  position:absolute;
+  top:0;
+  left:0
+}
+
+.LegalTable-module__iiEACa__table {
+  background-color:#ffffff0f;
+  border-radius:16px;
+  flex-flow:column;
+  align-items:flex-start;
+  width:100%;
+  margin:20px 0 0;
+  display:flex;
+  position:relative;
+  overflow:clip
+}
+
+.LegalTable-module__iiEACa__table:after {
+  content:"";
+  box-sizing:border-box;
+  border-radius:inherit;
+  pointer-events:none;
+  border:1px solid #ffffff17;
+  position:absolute;
+  inset:0
+}
+
+.LegalTable-module__iiEACa__head,.LegalTable-module__iiEACa__row {
+  box-sizing:border-box;
+  flex-flow:row;
+  justify-content:space-between;
+  align-items:center;
+  width:100%;
+  display:flex;
+  position:relative
+}
+
+.LegalTable-module__iiEACa__head {
+  padding:14px 24px
+}
+
+.LegalTable-module__iiEACa__head:after,.LegalTable-module__iiEACa__row:after {
+  content:"";
+  box-sizing:border-box;
+  pointer-events:none;
+  border-bottom:1px solid #ffffff17;
+  position:absolute;
+  inset:0
+}
+
+.LegalTable-module__iiEACa__row {
+  background-color:#0c0c0c;
+  padding:18px 24px
+}
+
+.LegalTable-module__iiEACa__headCell,.LegalTable-module__iiEACa__cellLeft,.LegalTable-module__iiEACa__cellRight {
+  display:block
+}
+
+.LegalTable-module__iiEACa__headCell {
+  letter-spacing:.06em;
+  text-transform:uppercase;
+  color:#ffffffb3;
+  margin:0;
+  font-family:Inter,Inter Placeholder,sans-serif;
+  font-size:12px;
+  font-weight:600;
+  line-height:1.2em
+}
+
+.LegalTable-module__iiEACa__cellLeft {
+  color:#fff;
+  flex:1;
+  min-width:0;
+  margin:0;
+  font-family:Inter,Inter Placeholder,sans-serif;
+  font-size:15px;
+  font-weight:500;
+  line-height:1.5em
+}
+
+.LegalTable-module__iiEACa__cellRight {
+  text-align:end;
+  color:#ffffffb3;
+  flex:none;
+  margin:0 0 0 24px;
+  font-family:Inter,Inter Placeholder,sans-serif;
+  font-size:14px;
+  font-weight:400;
+  line-height:1.5em
+}
+
+.LegalTable-module__iiEACa__cellRightHalf {
+  width:50%
+}
+
+.LegalTable-module__iiEACa__headCellRight {
+  flex:none;
+  margin-left:24px
+}

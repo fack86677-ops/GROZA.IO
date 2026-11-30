@@ -1,0 +1,17 @@
+{
+  "version": 2,
+  "functions": {
+    "api/index.js": {
+      "includeFiles": "{data/next-image-map.json,public/app/index.html,public/app/site.webmanifest,public/app/*.png,public/app/fonts/**,public/www/*.html,public/www/captions/**,public/www/blogs/**,public/www/images/**,public/www/_next/image*,public/www/fonts/**,public/www/favicon-groza.svg}"
+    }
+  },
+  "rewrites": [
+    { "source": "/assets/(.*)", "destination": "/app/assets/$1" },
+    { "source": "/app/assets/(.*)", "destination": "/app/assets/$1" },
+    { "source": "/groza-shim.js", "destination": "/app/groza-shim.js" },
+    { "source": "/app/groza-shim.js", "destination": "/app/groza-shim.js" },
+    { "source": "/favicon-groza.svg", "destination": "/www/favicon-groza.svg" },
+    { "source": "/_next/static/(.*)", "destination": "/www/_next/static/$1" },
+    { "source": "/(.*)", "destination": "/api/index.js" }
+  ]
+}

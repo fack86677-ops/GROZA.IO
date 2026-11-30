@@ -1,0 +1,4 @@
+
+!function(){try{var e="undefined"!=typeof window?window:"undefined"!=typeof global?global:"undefined"!=typeof globalThis?globalThis:"undefined"!=typeof self?self:{},n=(new e.Error).stack;n&&(e._sentryDebugIds=e._sentryDebugIds||{},e._sentryDebugIds[n]="31c19386-bc4b-5443-b8c0-a31716c4f431")}catch(e){}}();
+import{t as e}from"./ABeeZee-ay08gs2s-Cs15ea90.js";var t=()=>({fontFamily:`Fugaz One`,importName:`FugazOne`,version:`v21`,url:`https://fonts.googleapis.com/css2?family=Fugaz+One:ital,wght@0,400`,unicodeRanges:{latin:`U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD`},fonts:{normal:{400:{latin:`https://fonts.gstatic.com/s/fugazone/v21/rax_HiWKp9EAITukFsl8Axhf.woff2`}}},subsets:[`latin`]}),n=`Fugaz One`,r=(n,r)=>e(t(),n,r);export{n as fontFamily,t as getInfo,r as loadFont};
+//# debugId=31c19386-bc4b-5443-b8c0-a31716c4f431

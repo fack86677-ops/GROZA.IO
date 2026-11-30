@@ -1,0 +1,4 @@
+
+!function(){try{var e="undefined"!=typeof window?window:"undefined"!=typeof global?global:"undefined"!=typeof globalThis?globalThis:"undefined"!=typeof self?self:{},n=(new e.Error).stack;n&&(e._sentryDebugIds=e._sentryDebugIds||{},e._sentryDebugIds[n]="1a4fc083-c81d-55ac-8419-229fe1634063")}catch(e){}}();
+import{t as e}from"./ABeeZee-ay08gs2s-Cs15ea90.js";var t=()=>({fontFamily:`Sofia`,importName:`Sofia`,version:`v15`,url:`https://fonts.googleapis.com/css2?family=Sofia:ital,wght@0,400`,unicodeRanges:{latin:`U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD`},fonts:{normal:{400:{latin:`https://fonts.gstatic.com/s/sofia/v15/8QIHdirahM3j_su5uI0.woff2`}}},subsets:[`latin`]}),n=`Sofia`,r=(n,r)=>e(t(),n,r);export{n as fontFamily,t as getInfo,r as loadFont};
+//# debugId=1a4fc083-c81d-55ac-8419-229fe1634063
