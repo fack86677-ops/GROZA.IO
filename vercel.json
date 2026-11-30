@@ -2,7 +2,7 @@
   "version": 2,
   "functions": {
     "api/index.js": {
-      "includeFiles": "{data/next-image-map.json,public/app/index.html,public/app/site.webmanifest,public/app/*.png,public/app/fonts/**,public/www/*.html,public/www/captions/**,public/www/blogs/**,public/www/images/**,public/www/_next/image*,public/www/fonts/**,public/www/favicon-groza.svg}"
+      "includeFiles": "{data/next-image-map.json,public/app/index.html,public/app/*.{png,webmanifest},public/app/fonts/**,public/www/**}"
     }
   },
   "rewrites": [

@@ -145,6 +145,217 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Script & Language Normalization (Indic / Perso-Arabic -> Roman / Native)
+  // ---------------------------------------------------------------------------
+  var INDIC_BLOCKS = [0x0900, 0x0980, 0x0a00, 0x0a80, 0x0b00, 0x0b80, 0x0c00, 0x0c80, 0x0d00];
+  var INDIC_OFFSET_ROMAN = {
+    0x02: 'n', 0x03: 'h',
+    0x05: 'a', 0x06: 'aa', 0x07: 'i', 0x08: 'ee', 0x09: 'u', 0x0a: 'oo',
+    0x0b: 'ri', 0x0f: 'e', 0x10: 'ai', 0x13: 'o', 0x14: 'au',
+    0x15: 'k', 0x16: 'kh', 0x17: 'g', 0x18: 'gh', 0x19: 'ng',
+    0x1a: 'ch', 0x1b: 'chh', 0x1c: 'j', 0x1d: 'jh', 0x1e: 'ny',
+    0x1f: 't', 0x20: 'th', 0x21: 'd', 0x22: 'dh', 0x23: 'n',
+    0x24: 't', 0x25: 'th', 0x26: 'd', 0x27: 'dh', 0x28: 'n',
+    0x2a: 'p', 0x2b: 'ph', 0x2c: 'b', 0x2d: 'bh', 0x2e: 'm',
+    0x2f: 'y', 0x30: 'r', 0x32: 'l', 0x33: 'l', 0x35: 'v',
+    0x36: 'sh', 0x37: 'sh', 0x38: 's', 0x39: 'h',
+    0x58: 'q', 0x59: 'kh', 0x5a: 'g', 0x5b: 'z', 0x5c: 'r', 0x5d: 'rh', 0x5e: 'f', 0x5f: 'y',
+    0x72: 'k', 0x73: 'kh', 0x74: 'g',
+  };
+  var INDIC_MATRA_ROMAN = {
+    0x3e: 'a', 0x3f: 'i', 0x40: 'ee', 0x41: 'u', 0x42: 'oo', 0x43: 'ri',
+    0x47: 'e', 0x48: 'ai', 0x4b: 'o', 0x4c: 'au', 0x4d: '',
+    0x01: 'n', 0x02: 'n', 0x03: 'h', 0x70: 'n', 0x71: '',
+  };
+
+  // Shared table: Perso-Arabic word -> [Roman, Devanagari, Gurmukhi]
+  var URDU_WORD_LEXICON = {
+    'میں': ['mein', 'में', 'ਮੈਂ'], 'آپ': ['aap', 'आप', 'ਆਪ'], 'آپکا': ['aapka', 'आपका', 'ਆਪਕਾ'],
+    'ہم': ['hum', 'हम', 'ਅਸੀਂ'], 'تم': ['tum', 'तुम', 'ਤੁਸੀਂ'], 'کا': ['ka', 'का', 'ਦਾ'],
+    'کی': ['ki', 'की', 'ਦੀ'], 'کے': ['ke', 'के', 'ਦੇ'], 'کو': ['ko', 'को', 'ਨੂੰ'],
+    'سے': ['se', 'से', 'ਤੋਂ'], 'پر': ['par', 'पर', 'ਤੇ'], 'نے': ['ne', 'ने', 'ਨੇ'],
+    'ہے': ['hai', 'है', 'ਹੈ'], 'ہیں': ['hain', 'हैं', 'ਹਨ'], 'ہوں': ['hoon', 'हूँ', 'ਹਾਂ'],
+    'ہو': ['ho', 'हो', 'ਹੋ'], 'تھا': ['tha', 'था', 'ਸੀ'], 'تھی': ['thi', 'थी', 'ਸੀ'],
+    'تھے': ['the', 'थे', 'ਸਨ'], 'اور': ['aur', 'और', 'ਅਤੇ'], 'یا': ['ya', 'या', 'ਜਾਂ'],
+    'تو': ['to', 'तो', 'ਤਾਂ'], 'بھی': ['bhi', 'भी', 'ਵੀ'], 'نہیں': ['nahi', 'नहीं', 'ਨਹੀਂ'],
+    'نا': ['na', 'ना', 'ਨਾ'], 'اب': ['ab', 'अब', 'ਹੁਣ'], 'اگر': ['agar', 'अगर', 'ਜੇ'],
+    'جیسے': ['jaise', 'जैसे', 'ਜਿਵੇਂ'], 'کیسے': ['kaise', 'कैसे', 'ਕਿਵੇਂ'], 'ویسے': ['waise', 'वैसे', 'ਉਵੇਂ'],
+    'ایسے': ['aise', 'ऐसे', 'ਇਵੇਂ'], 'کیا': ['kya', 'क्या', 'ਕੀ'], 'کیوں': ['kyon', 'क्यों', 'ਕਿਉਂ'],
+    'کب': ['kab', 'कब', 'ਕਦੋਂ'], 'کہاں': ['kahan', 'कहाँ', 'ਕਿੱਥੇ'], 'کون': ['kaun', 'कौन', 'ਕੌਣ'],
+    'کوئی': ['koi', 'कोई', 'ਕੋਈ'], 'کچھ': ['kuch', 'कुछ', 'ਕੁਝ'], 'سب': ['sab', 'सब', 'ਸਭ'],
+    'بہت': ['bahut', 'बहुत', 'ਬਹੁਤ'], 'ایک': ['ek', 'एक', 'ਇੱਕ'], 'دو': ['do', 'दो', 'ਦੋ'],
+    'یہ': ['yeh', 'यह', 'ਇਹ'], 'وہ': ['woh', 'वह', 'ਉਹ'], 'اس': ['is', 'इस', 'ਇਸ'],
+    'ان': ['in', 'इन', 'ਇਹਨਾਂ'], 'اسے': ['ise', 'इसे', 'ਇਸਨੂੰ'], 'انہیں': ['unhein', 'उन्हें', 'ਉਹਨਾਂ'],
+    'کرنا': ['karna', 'करना', 'ਕਰਨਾ'], 'کرتا': ['karta', 'करता', 'ਕਰਦਾ'], 'کرتے': ['karte', 'करते', 'ਕਰਦੇ'],
+    'کر': ['kar', 'कर', 'ਕਰ'], 'کیجیے': ['kijiye', 'कीजिए', 'ਕਰੋ'], 'چاہتے': ['chahte', 'चाहते', 'ਚਾਹੁੰਦੇ'],
+    'چاہیے': ['chahiye', 'चाहिए', 'ਚਾਹੀਦਾ'], 'دیکھ': ['dekh', 'देख', 'ਵੇਖ'], 'دیکھیں': ['dekhein', 'देखें', 'ਵੇਖੋ'],
+    'رہے': ['rahe', 'रहे', 'ਰਹੇ'], 'رہا': ['raha', 'रहा', 'ਰਿਹਾ'], 'رہی': ['rahi', 'रही', 'ਰਹੀ'],
+    'ہوتا': ['hota', 'होता', 'ਹੁੰਦਾ'], 'ہوتی': ['hoti', 'होती', 'ਹੁੰਦੀ'], 'ہوتے': ['hote', 'होते', 'ਹੁੰਦੇ'],
+    'جا': ['ja', 'जा', 'ਜਾ'], 'جاتا': ['jata', 'जाता', 'ਜਾਂਦਾ'], 'سکتے': ['sakte', 'सकते', 'ਸਕਦੇ'],
+    'سکتا': ['sakta', 'सकता', 'ਸਕਦਾ'], 'سکتی': ['sakti', 'सकती', 'ਸਕਦੀ'], 'بس': ['bas', 'बस', 'ਬੱਸ'],
+    'ہی': ['hi', 'ही', 'ਹੀ'], 'نیچے': ['neeche', 'नीचे', 'ਹੇਠਾਂ'], 'نیچھے': ['neeche', 'नीचे', 'ਹੇਠਾਂ'],
+    'دیے': ['diye', 'दिए', 'ਦਿੱਤੇ'], 'دیگہ': ['diye gaye', 'दिए गए', 'ਦਿੱਤੇ ਗਏ'], 'گئے': ['gaye', 'गए', 'ਗਏ'],
+    'بھاشا': ['bhasha', 'भाषा', 'ਭਾਸ਼ਾ'], 'کلاکار': ['kalakar', 'कलाकार', 'ਕਲਾਕਾਰ'],
+    'سواگت': ['swagat', 'स्वागत', 'ਸੁਆਗਤ'], 'لیجیے': ['lijiye', 'लीजिए', 'ਲਓ'],
+    'چن': ['chun', 'चुन', 'ਚੁਣ'], 'چنگلیچے': ['chun lijiye', 'चुन लीजिए', 'ਚੁਣ ਲਓ'],
+    'بیچ': ['beech', 'बीच', 'ਵਿੱਚ'], 'والا': ['wala', 'वाला', 'ਵਾਲਾ'], 'والے': ['wale', 'वाले', 'ਵਾਲੇ'],
+    'والی': ['wali', 'वाली', 'ਵਾਲੀ'], 'بنا': ['bana', 'बना', 'ਬਣਾ'], 'لیا': ['liya', 'लिया', 'ਲਿਆ'],
+    'دیا': ['diya', 'दिया', 'ਦਿੱਤਾ'], 'پھر': ['phir', 'फिर', 'ਫਿਰ'], 'صرف': ['sirf', 'सिर्फ', 'ਸਿਰਫ਼'],
+    'ساتھ': ['saath', 'साथ', 'ਨਾਲ'], 'پاس': ['paas', 'पास', 'ਕੋਲ'], 'لیے': ['liye', 'लिए', 'ਲਈ'],
+    'تک': ['tak', 'तक', 'ਤੱਕ'], 'بغیر': ['bagair', 'बगैर', 'ਬਿਨਾਂ'], 'بنا': ['bina', 'बिना', 'ਬਿਨਾਂ'],
+    'پہلے': ['pehle', 'पहले', 'ਪਹਿਲਾਂ'], 'بعد': ['baad', 'बाद', 'ਬਾਅਦ'], 'آج': ['aaj', 'आज', 'ਅੱਜ'],
+    'کل': ['kal', 'कल', 'ਕੱਲ੍ਹ'], 'ابھی': ['abhi', 'अभी', 'ਹੁਣੇ'], 'یہاں': ['yahan', 'यहाँ', 'ਇੱਥੇ'],
+    'وہاں': ['wahan', 'वहाँ', 'ਉੱਥੇ'], 'جہاں': ['jahan', 'जहाँ', 'ਜਿੱਥੇ'], 'جب': ['jab', 'जब', 'ਜਦੋਂ'],
+    'تب': ['tab', 'तब', 'ਤਦੋਂ'], 'اتنا': ['itna', 'इतना', 'ਇੰਨਾ'], 'کتنا': ['kitna', 'कितना', 'ਕਿੰਨਾ'],
+    'اچھا': ['achha', 'अच्छा', 'ਚੰਗਾ'], 'صحیح': ['sahi', 'सही', 'ਸਹੀ'], 'غلط': ['galat', 'गलत', 'ਗਲਤ'],
+    'کام': ['kaam', 'काम', 'ਕੰਮ'], 'نام': ['naam', 'नाम', 'ਨਾਂ'], 'بات': ['baat', 'बात', 'ਗੱਲ'],
+    'لوگ': ['log', 'लोग', 'ਲੋਕ'], 'وقت': ['waqt', 'वक़्त', 'ਸਮਾਂ'], 'چل': ['chal', 'चल', 'ਚੱਲ'],
+    'مل': ['mil', 'मिल', 'ਮਿਲ'], 'سمجھ': ['samajh', 'समझ', 'ਸਮਝ'], 'بتا': ['bata', 'बता', 'ਦੱਸ'],
+    'دیکھو': ['dekho', 'देखो', 'ਵੇਖੋ'], 'کرو': ['karo', 'करो', 'ਕਰੋ'], 'لگ': ['lag', 'लग', 'ਲੱਗ'],
+    'دے': ['de', 'दे', 'ਦੇ'], 'لے': ['le', 'ले', 'ਲੈ'], 'آ': ['aa', 'आ', 'ਆ'],
+    'گیا': ['gaya', 'गया', 'ਗਿਆ'], 'گئی': ['gayi', 'गई', 'ਗਈ'],
+    'ہوا': ['hua', 'हुआ', 'ਹੋਇਆ'], 'ہوئی': ['hui', 'हुई', 'ਹੋਈ'], 'ہوئے': ['hue', 'हुए', 'ਹੋਏ'],
+  };
+
+  // Shared character map for Perso-Arabic letters -> [Roman, Devanagari, Gurmukhi]
+  var URDU_CHAR_TABLE = {
+    'آ': ['aa', 'आ', 'ਆ'], 'ا': ['a', 'अ', 'ਅ'], 'أ': ['a', 'अ', 'ਅ'], 'إ': ['i', 'इ', 'ਇ'],
+    'ب': ['b', 'ब', 'ਬ'], 'پ': ['p', 'प', 'ਪ'], 'ت': ['t', 'त', 'ਤ'], 'ٹ': ['t', 'ट', 'ਟ'],
+    'ث': ['s', 'स', 'ਸ'], 'ج': ['j', 'ज', 'ਜ'], 'چ': ['ch', 'च', 'ਚ'], 'ح': ['h', 'ह', 'ਹ'],
+    'خ': ['kh', 'ख़', 'ਖ'], 'د': ['d', 'द', 'ਦ'], 'ڈ': ['d', 'ड', 'ਡ'], 'ذ': ['z', 'ज़', 'ਜ਼'],
+    'ر': ['r', 'र', 'ਰ'], 'ڑ': ['r', 'ड़', 'ੜ'], 'ز': ['z', 'ज़', 'ਜ਼'], 'ژ': ['zh', 'झ़', 'ਜ਼'],
+    'س': ['s', 'स', 'स'], 'ش': ['sh', 'श', 'ਸ਼'], 'ص': ['s', 'स', 'ਸ'], 'ض': ['z', 'ज़', 'ਜ਼'],
+    'ط': ['t', 'त', 'ਤ'], 'ظ': ['z', 'ज़', 'ਜ਼'], 'ع': ['a', 'अ', 'ਅ'], 'غ': ['gh', 'ग़', 'ਗ'],
+    'ف': ['f', 'फ़', 'ਫ਼'], 'ق': ['q', 'क़', 'ਕ'], 'ک': ['k', 'क', 'ਕ'], 'ك': ['k', 'क', 'ਕ'],
+    'گ': ['g', 'ग', 'ਗ'], 'ل': ['l', 'ल', 'ਲ'], 'م': ['m', 'म', 'ਮ'], 'ن': ['n', 'न', 'ਨ'],
+    'ں': ['n', 'ं', 'ਂ'], 'و': ['o', 'व', 'ਵ'], 'ہ': ['h', 'ह', 'ਹ'], 'ھ': ['h', 'ह', 'ਹ'],
+    'ة': ['h', 'ह', 'ਹ'], 'ء': ['', '', ''], 'ی': ['i', 'य', 'ਯ'], 'ي': ['i', 'य', 'ਯ'],
+    'ے': ['e', 'ए', 'ਏ'], 'ئ': ['i', 'इ', 'ਇ'], 'ؤ': ['o', 'ओ', 'ਓ'], '۔': ['.', '।', '।'],
+    '،': [',', ',', ','], '؟': ['?', '?', '?'], '۰': ['0', '0', '0'], '۱': ['1', '1', '1'],
+    '۲': ['2', '2', '2'], '۳': ['3', '3', '3'], '۴': ['4', '4', '4'], '۵': ['5', '5', '5'],
+    '۶': ['6', '6', '6'], '۷': ['7', '7', '7'], '۸': ['8', '8', '8'], '۹': ['9', '9', '9'],
+  };
+  URDU_CHAR_TABLE['س'][2] = 'ਸ';
+
+  function getIndicBlockBase(code) {
+    for (var b = 0; b < INDIC_BLOCKS.length; b++) {
+      if (code >= INDIC_BLOCKS[b] && code < INDIC_BLOCKS[b] + 0x80) return INDIC_BLOCKS[b];
+    }
+    return -1;
+  }
+
+  function transliterateIndicWordToRoman(word) {
+    var out = '';
+    for (var i = 0; i < word.length; i++) {
+      var code = word.charCodeAt(i);
+      var base = getIndicBlockBase(code);
+      if (base === -1) {
+        out += word[i];
+        continue;
+      }
+      var off = code - base;
+      if (off >= 0x66 && off <= 0x6f) {
+        out += String(off - 0x66);
+        continue;
+      }
+      if (INDIC_MATRA_ROMAN.hasOwnProperty(off)) {
+        out += INDIC_MATRA_ROMAN[off];
+        continue;
+      }
+      if (INDIC_OFFSET_ROMAN.hasOwnProperty(off)) {
+        var rom = INDIC_OFFSET_ROMAN[off];
+        var isConsonant = (off >= 0x15 && off <= 0x39) || (off >= 0x58 && off <= 0x5f) || (off >= 0x72 && off <= 0x74);
+        out += rom;
+        if (isConsonant) {
+          var nextCode = i + 1 < word.length ? word.charCodeAt(i + 1) : -1;
+          var nextBase = nextCode !== -1 ? getIndicBlockBase(nextCode) : -1;
+          var nextOff = nextBase !== -1 ? nextCode - nextBase : -1;
+          var nextStopsVowel = nextOff === 0x4d || (nextOff >= 0x3e && nextOff <= 0x4c);
+          if (!nextStopsVowel && i < word.length - 1 && nextBase !== -1) {
+            out += 'a';
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  function convertArabicToken(core, targetIdx) {
+    if (URDU_WORD_LEXICON.hasOwnProperty(core)) {
+      return URDU_WORD_LEXICON[core][targetIdx];
+    }
+    var out = '';
+    for (var i = 0; i < core.length; i++) {
+      var ch = core[i];
+      if (URDU_CHAR_TABLE.hasOwnProperty(ch)) {
+        out += URDU_CHAR_TABLE[ch][targetIdx];
+      } else if (/[\u064B-\u065F\u0670]/.test(ch)) {
+        // skip Arabic diacritic marks
+      } else {
+        out += ch;
+      }
+    }
+    return out;
+  }
+
+  function mapIndicToGurmukhi(word) {
+    var out = '';
+    for (var i = 0; i < word.length; i++) {
+      var code = word.charCodeAt(i);
+      if (code >= 0x0900 && code <= 0x097f) {
+        var off = code - 0x0900;
+        var mapped = 0x0a00 + off;
+        if ((off >= 0x05 && off <= 0x4d && off !== 0x0b && off !== 0x0d && off !== 0x11 && off !== 0x29 && off !== 0x31 && off !== 0x34 && off !== 0x37 && off !== 0x43 && off !== 0x44 && off !== 0x45 && off !== 0x49) || (off >= 0x66 && off <= 0x6f)) {
+          out += String.fromCharCode(mapped);
+        } else {
+          out += transliterateIndicWordToRoman(word[i]);
+        }
+      } else {
+        out += word[i];
+      }
+    }
+    return out;
+  }
+
+  function normalizeTranscriptWords(rawWords, language, scriptLanguage) {
+    var lang = String(language || 'en').toLowerCase().split('-')[0];
+    var rawLang = String(language || 'en').toLowerCase();
+    var script = String(scriptLanguage || 'native').toLowerCase();
+    var wantRoman = script === 'roman' || rawLang === 'hi-en';
+    var wantDeva = !wantRoman && lang === 'hi';
+    var wantGurmukhi = !wantRoman && lang === 'pa';
+
+    if (!wantRoman && !wantDeva && !wantGurmukhi) {
+      return rawWords || [];
+    }
+
+    return (rawWords || []).map(function (w) {
+      var text = String(w.text || '').trim();
+      if (!text) return w;
+
+      var match = text.match(/^([^\w\u0600-\u06FF\u0900-\u0D7F]*)([\w\u0600-\u06FF\u0900-\u0D7F'-]+)([^\w\u0600-\u06FF\u0900-\u0D7F]*)$/);
+      var lead = match ? match[1] : '';
+      var core = match ? match[2] : text;
+      var trail = match ? match[3] : '';
+      var hasArabic = /[\u0600-\u06FF]/.test(core);
+      var hasIndic = /[\u0900-\u0D7F]/.test(core);
+      var converted = core;
+
+      if (wantRoman) {
+        if (hasArabic) converted = convertArabicToken(core, 0);
+        else if (hasIndic) converted = transliterateIndicWordToRoman(core);
+      } else if (wantDeva) {
+        if (hasArabic) converted = convertArabicToken(core, 1);
+      } else if (wantGurmukhi) {
+        if (hasArabic) converted = convertArabicToken(core, 2);
+        else if (/[\u0900-\u097F]/.test(core)) converted = mapIndicToGurmukhi(core);
+      }
+
+      return Object.assign({}, w, { text: lead + converted + trail });
+    });
+  }
+
+  // ---------------------------------------------------------------------------
   // Caption & Page Builders (matches Groza transcription.json & pages.json)
   // ---------------------------------------------------------------------------
   function buildCaptionsAndPages(rawWords) {
@@ -793,7 +1004,7 @@
     // 1. Analytics / Sentry / PostHog
     if (host === 'data.kalakario.com' || host === 'us.i.posthog.com' || host === 'o4509111247896576.ingest.us.sentry.io') {
       if (path.indexOf('/flags') !== -1 || path.indexOf('/decide') !== -1) {
-        var whisperPayload = JSON.stringify({ model: 'tiny', maxDurationSeconds: 1800 });
+        var whisperPayload = JSON.stringify({ model: 'base', maxDurationSeconds: 1800 });
         return jsonResult(200, {
           flags: {
             'whisper-english': {
@@ -1092,7 +1303,12 @@
       if (localTrMatch && method === 'PUT') {
         var uuid = decodeURIComponent(localTrMatch[1]);
         var trBody = ensureJsonBody(rawBody);
-        var built = buildCaptionsAndPages(trBody.words || []);
+        var normalizedWords = normalizeTranscriptWords(
+          trBody.words || [],
+          trBody.language,
+          trBody.scriptLanguage
+        );
+        var built = buildCaptionsAndPages(normalizedWords);
         var tKey2 = uuid + '/transcription.json';
         var pKey2 = uuid + '/pages.json';
         textFiles[tKey2] = built.transcription;
