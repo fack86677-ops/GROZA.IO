@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Groza — Redeem Access Key</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon-groza.svg" />
+  <style>
+    :root {
+      --bg: #09090b;
+      --card: #111117;
+      --card2: #18181f;
+      --border: #27272a;
+      --primary: #6366f1;
+      --primary-hi: #818cf8;
+      --primary-glow: rgba(99,102,241,0.25);
+      --text: #fafafa;
+      --muted: #71717a;
+      --muted2: #a1a1aa;
+      --ok: #22c55e;
+      --ok-bg: rgba(34,197,94,0.12);
+      --ok-border: rgba(34,197,94,0.3);
+      --err: #ef4444;
+      --err-bg: rgba(239,68,68,0.12);
+      --err-border: rgba(239,68,68,0.3);
+      --warn: #f59e0b;
+      --warn-bg: rgba(245,158,11,0.12);
+      --warn-border: rgba(245,158,11,0.3);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse 80% 50% at 50% -10%, rgba(99,102,241,0.18), transparent),
+        var(--bg);
+      color: var(--text);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+    }
+
+    .shell { width: 100%; max-width: 440px; }
+
+    .brand-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      margin-bottom: 24px;
+      gap: 10px;
+    }
+    .brand-logo {
+      width: 52px; height: 52px;
+      background: linear-gradient(135deg, rgba(99,102,241,0.22), rgba(139,92,246,0.18));
+      border: 1px solid rgba(129,140,248,0.35);
+      border-radius: 15px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 24px;
+      box-shadow: 0 12px 32px rgba(99,102,241,0.22);
+    }
+    .brand-title {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      background: linear-gradient(135deg, #fff 35%, #a5b4fc);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .brand-sub {
+      font-size: 13.5px;
+      color: var(--muted2);
+      max-width: 320px;
+      line-height: 1.55;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px 24px;
+      box-shadow:
+        0 0 0 1px rgba(255,255,255,0.03) inset,
+        0 32px 80px rgba(0,0,0,0.65);
+    }
+
+    .input-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted2);
+      margin-bottom: 8px;
+      display: block;
+    }
+    .key-input-wrap { position: relative; margin-bottom: 14px; }
+    .key-input {
+      width: 100%;
+      background: rgba(0,0,0,0.35);
+      border: 1.5px solid var(--border);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 14px 44px 14px 15px;
+      font-size: 15px;
+      font-weight: 600;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      letter-spacing: 0.08em;
+      outline: none;
+      text-transform: uppercase;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .key-input::placeholder { color: var(--muted); font-weight: 400; letter-spacing: 0.04em; }
+    .key-input:focus {
+      border-color: var(--primary-hi);
+      box-shadow: 0 0 0 3px var(--primary-glow);
+    }
+    .key-input.valid { border-color: var(--ok); }
+    .key-input.error { border-color: var(--err); }
+    .key-icon {
+      position: absolute;
+      right: 14px; top: 50%;
+      transform: translateY(-50%);
+      font-size: 17px;
+      pointer-events: none;
+      opacity: 0.65;
+    }
+
+    .format-hint {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted2);
+      margin-bottom: 18px;
+      padding: 9px 12px;
+      background: rgba(255,255,255,0.025);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .format-hint code {
+      font-size: 11.5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      background: rgba(99,102,241,0.16);
+      color: var(--primary-hi);
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+
+    .btn-redeem {
+      width: 100%;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      border: none;
+      color: #fff;
+      border-radius: 12px;
+      padding: 14px 20px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      letter-spacing: -0.01em;
+      transition: opacity 0.2s, transform 0.1s, box-shadow 0.2s;
+      box-shadow: 0 6px 24px rgba(99,102,241,0.38);
+    }
+    .btn-redeem:hover:not(:disabled) {
+      opacity: 0.94;
+      box-shadow: 0 8px 30px rgba(99,102,241,0.52);
+      transform: translateY(-1px);
+    }
+    .btn-redeem:active:not(:disabled) { transform: translateY(0); }
+    .btn-redeem:disabled { opacity: 0.55; cursor: not-allowed; box-shadow: none; transform: none; }
+
+    .spinner {
+      display: inline-block;
+      width: 15px; height: 15px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .msg {
+      display: none;
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 11px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .msg.show { display: block; }
+    .msg.ok   { background: var(--ok-bg);   border: 1px solid var(--ok-border);   color: #86efac; }
+    .msg.err  { background: var(--err-bg);  border: 1px solid var(--err-border);  color: #fca5a5; }
+    .msg.warn { background: var(--warn-bg); border: 1px solid var(--warn-border); color: #fde68a; }
+
+    .success-panel { display: none; text-align: center; padding: 6px 0 2px; }
+    .success-panel.show { display: block; }
+    .success-icon {
+      font-size: 46px;
+      margin-bottom: 10px;
+      display: block;
+      animation: popIn 0.38s cubic-bezier(0.34,1.56,0.64,1);
+    }
+    @keyframes popIn { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    .success-title {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      margin-bottom: 6px;
+    }
+    .success-sub {
+      font-size: 13px;
+      color: var(--muted2);
+      line-height: 1.55;
+      margin-bottom: 18px;
+    }
+    .success-detail {
+      background: var(--card2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 16px;
+      text-align: left;
+      margin-bottom: 18px;
+      font-size: 13px;
+    }
+    .detail-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      gap: 10px;
+    }
+    .detail-row:last-child { border-bottom: none; }
+    .detail-key { color: var(--muted2); }
+    .detail-val { font-weight: 600; font-family: inherit; }
+    .detail-val.ok { color: #4ade80; }
+    .detail-val.hi { color: var(--primary-hi); }
+
+    .action-stack { display: flex; flex-direction: column; gap: 10px; }
+    .btn-return {
+      display: block;
+      width: 100%;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      border: none;
+      color: #fff;
+      border-radius: 12px;
+      padding: 13px 18px;
+      font-size: 14.5px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      text-align: center;
+      box-shadow: 0 4px 20px rgba(99,102,241,0.38);
+    }
+    .btn-secondary {
+      display: block;
+      width: 100%;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 11px 18px;
+      font-size: 13.5px;
+      font-weight: 600;
+      text-decoration: none;
+      text-align: center;
+    }
+    .btn-secondary:hover { background: rgba(255,255,255,0.07); }
+
+    .footer {
+      margin-top: 18px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .footer a { color: var(--primary-hi); text-decoration: none; }
+    .footer a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="brand-wrap">
+      <div class="brand-logo">🔑</div>
+      <h1 class="brand-title">Redeem Access Key</h1>
+      <p class="brand-sub">Enter your Groza access key to activate your subscription plan and bonus credits right away.</p>
+    </div>
+
+    <div class="card">
+      <div id="formState">
+        <label class="input-label" for="keyInput">Access Key</label>
+        <div class="key-input-wrap">
+          <input
+            id="keyInput"
+            class="key-input"
+            type="text"
+            placeholder="GROZA-XXXX-XXXX-XXXX"
+            maxlength="24"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <span class="key-icon">🔐</span>
+        </div>
+
+        <div class="format-hint">
+          <span>🔖</span>
+          <span>Format: <code>GROZA-XXXX-XXXX-XXXX</code></span>
+        </div>
+
+        <button id="redeemBtn" class="btn-redeem" type="button">Activate Key</button>
+        <div id="statusMsg" class="msg"></div>
+      </div>
+
+      <div id="successState" class="success-panel">
+        <span class="success-icon">🎉</span>
+        <div class="success-title">Key Redeemed!</div>
+        <p class="success-sub" id="successSub">Your Groza plan is now active.</p>
+        <div class="success-detail" id="successDetail"></div>
+        <div class="action-stack">
+          <a href="/app" class="btn-return">← Open Groza App</a>
+          <a href="/app/subscriptions" class="btn-secondary">View Subscription Details</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <a href="/app">← Back to App</a> &nbsp;·&nbsp; <a href="/app/subscriptions">Plans &amp; Billing</a>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var inp = document.getElementById('keyInput');
+      var btn = document.getElementById('redeemBtn');
+      var msg = document.getElementById('statusMsg');
+      var formState = document.getElementById('formState');
+      var successState = document.getElementById('successState');
+      var successSub = document.getElementById('successSub');
+      var successDetail = document.getElementById('successDetail');
+
+      function formatKeyString(value) {
+        var raw = String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+        if (!raw) return '';
+        if (raw.indexOf('GROZA') === 0) {
+          var rest = raw.slice(5, 17);
+          var segs = ['GROZA'];
+          for (var i = 0; i < rest.length; i += 4) {
+            segs.push(rest.slice(i, i + 4));
+          }
+          return segs.join('-');
+        }
+        var parts = [raw.slice(0, 5)];
+        var tail = raw.slice(5, 17);
+        for (var j = 0; j < tail.length; j += 4) {
+          parts.push(tail.slice(j, j + 4));
+        }
+        return parts.filter(Boolean).join('-');
+      }
+
+      inp.addEventListener('input', function () {
+        var formatted = formatKeyString(inp.value);
+        inp.value = formatted;
+        inp.className = /^GROZA-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(formatted)
+          ? 'key-input valid'
+          : 'key-input';
+        clearMsg();
+      });
+
+      inp.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          btn.click();
+        }
+      });
+
+      function clearMsg() {
+        msg.className = 'msg';
+        msg.textContent = '';
+      }
+
+      function showMsg(text, kind) {
+        msg.className = 'msg show ' + (kind || 'err');
+        msg.textContent = text;
+      }
+
+      function planLabel(code) {
+        var map = { editor: 'Groza Editor', creator: 'Groza Creator', business: 'Groza Studio', studio: 'Groza Studio' };
+        return map[String(code || '').toLowerCase()] || code || 'Groza';
+      }
+
+      function durationLabel(dur, explicitLabel) {
+        if (explicitLabel) return explicitLabel;
+        if (!dur) return '—';
+        if (dur === '1d') return '1 Day';
+        if (dur === '1m') return '1 Month';
+        if (dur === '1y') return '1 Year';
+        var m = String(dur).match(/^(\d+)([hdmy])$/i);
+        if (m) {
+          var v = Number(m[1]);
+          var u = { h: 'Hour', d: 'Day', m: 'Month', y: 'Year' }[m[2].toLowerCase()];
+          return v + ' ' + u + (v === 1 ? '' : 's');
+        }
+        return dur;
+      }
+
+      btn.addEventListener('click', function () {
+        var key = formatKeyString(inp.value).trim();
+        inp.value = key;
+        if (!key) {
+          inp.className = 'key-input error';
+          showMsg('Please enter your license key.', 'err');
+          return;
+        }
+        if (!/^GROZA-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(key)) {
+          inp.className = 'key-input error';
+          showMsg('Invalid format. Keys must match GROZA-XXXX-XXXX-XXXX.', 'err');
+          return;
+        }
+
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span>Activating…';
+        clearMsg();
+
+        fetch('/groza-api/keys/redeem', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ key: key }),
+        })
+          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (res) {
+            btn.disabled = false;
+            btn.textContent = 'Activate Key';
+            if (!res.ok || !res.d.ok) {
+              inp.className = 'key-input error';
+              showMsg(res.d.error || 'Redemption failed. Please check your key.', 'err');
+              return;
+            }
+            var info = res.d.info || res.d;
+            if (!info.key) info.key = key;
+            return fetch('/groza-api/payments/billing-state')
+              .then(function (r2) { return r2.ok ? r2.json() : res.d.billingState; })
+              .then(function (st) {
+                if (st) {
+                  try { localStorage.setItem('groza_billing_state_v1', JSON.stringify(st)); } catch (_) {}
+                }
+                showSuccess(info);
+              })
+              .catch(function () {
+                if (res.d.billingState) {
+                  try { localStorage.setItem('groza_billing_state_v1', JSON.stringify(res.d.billingState)); } catch (_) {}
+                }
+                showSuccess(info);
+              });
+          })
+          .catch(function (err) {
+            btn.disabled = false;
+            btn.textContent = 'Activate Key';
+            showMsg('Network error: ' + err.message, 'err');
+          });
+      });
+
+      function showSuccess(info) {
+        formState.style.display = 'none';
+        successState.classList.add('show');
+
+        var planCode = info.plan || 'creator';
+        var dur = info.duration || '';
+        var durText = durationLabel(dur, info.durationLabel);
+        var credits = Number(info.extraCredits || 0);
+
+        successSub.textContent =
+          planLabel(planCode) + (durText && durText !== '—' ? ' (' + durText + ')' : '') +
+          (credits ? ' + ' + credits + ' motion credits' : '') +
+          ' is now active on your account.';
+
+        var rows = [
+          { k: 'Plan Activated', v: planLabel(planCode), cls: 'ok' },
+          durText && durText !== '—' ? { k: 'Duration', v: durText, cls: 'hi' } : null,
+          info.expiresAt
+            ? {
+                k: 'Valid Until',
+                v: new Date(info.expiresAt).toLocaleString('en-IN', {
+                  year: 'numeric',
+                  month: 'short',
+                  day: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                }),
+                cls: '',
+              }
+            : null,
+          credits > 0 ? { k: 'Bonus Credits', v: '+' + credits + ' Motion Credits', cls: 'ok' } : null,
+          { k: 'Key Used', v: info.key || '—', cls: '' },
+        ].filter(Boolean);
+
+        successDetail.innerHTML = rows
+          .map(function (r) {
+            return (
+              '<div class="detail-row"><span class="detail-key">' +
+              r.k +
+              '</span><span class="detail-val ' +
+              r.cls +
+              '">' +
+              r.v +
+              '</span></div>'
+            );
+          })
+          .join('');
+      }
+    })();
+  </script>
+</body>
+</html>

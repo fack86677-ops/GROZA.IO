@@ -2,7 +2,7 @@
   "version": 2,
   "functions": {
     "api/index.js": {
-      "includeFiles": "{data/next-image-map.json,public/app/index.html,public/app/*.{png,webmanifest},public/app/fonts/**,public/www/**}"
+      "includeFiles": "{data/next-image-map.json,public/app/*.{html,png,webmanifest},public/app/fonts/**,public/www/**}"
     }
   },
   "rewrites": [

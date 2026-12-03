@@ -1,0 +1,644 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Groza Pay — Dynamic PhonePe UPI QR</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon-groza.svg" />
+  <style>
+    :root {
+      --bg: #08080c;
+      --card: #111118;
+      --card2: #171722;
+      --border: #252532;
+      --primary: #6366f1;
+      --primary-hi: #818cf8;
+      --phonepe: #7c3aed;
+      --text: #fafafa;
+      --muted: #9ca3af;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse 90% 45% at 50% -10%, rgba(124, 58, 237, 0.2), transparent 55%),
+        radial-gradient(circle at 80% 90%, rgba(99, 102, 241, 0.1), transparent 45%),
+        var(--bg);
+      color: var(--text);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px 14px;
+    }
+    .shell {
+      width: 100%;
+      max-width: 460px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 22px;
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.03) inset,
+        0 28px 72px rgba(0, 0, 0, 0.65);
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 18px;
+      letter-spacing: -0.025em;
+    }
+    .brand svg { width: 26px; height: 26px; }
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(129, 140, 248, 0.35);
+      background: rgba(99, 102, 241, 0.14);
+      color: var(--primary-hi);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .badge::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    .badge.ok { background: rgba(34, 197, 94, 0.14); border-color: rgba(34, 197, 94, 0.35); color: #4ade80; }
+    .badge.warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.35); color: #fbbf24; }
+    .badge.err { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.35); color: #f87171; }
+
+    /* Summary Card */
+    .summary {
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.08), rgba(124, 58, 237, 0.05));
+      border: 1px solid rgba(129, 140, 248, 0.22);
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .row:last-child { margin-bottom: 0; }
+    .item-name { font-size: 14px; font-weight: 600; color: #e5e7eb; }
+    .amount {
+      font-size: 27px;
+      font-weight: 800;
+      color: #fff;
+      letter-spacing: -0.03em;
+    }
+    .timer-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.28);
+      color: #fbbf24;
+      font-size: 11.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Upgraded QR Scanner Section */
+    .qr-panel {
+      background: linear-gradient(180deg, #161622 0%, #12121a 100%);
+      border: 1px solid rgba(124, 58, 237, 0.28);
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 12px 36px rgba(124, 58, 237, 0.12);
+    }
+    .qr-panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .qr-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #c4b5fd;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .upi-apps {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .app-pill {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 3px 7px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #d4d4d8;
+    }
+    .app-pill.pp {
+      background: rgba(124, 58, 237, 0.2);
+      border-color: rgba(167, 139, 250, 0.35);
+      color: #ddd6fe;
+    }
+
+    .qr-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .qr-frame {
+      position: relative;
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+    }
+    .corner {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      border-color: #7c3aed;
+      border-style: solid;
+      pointer-events: none;
+    }
+    .corner.tl { top: 8px; left: 8px; border-width: 3px 0 0 3px; border-top-left-radius: 6px; }
+    .corner.tr { top: 8px; right: 8px; border-width: 3px 3px 0 0; border-top-right-radius: 6px; }
+    .corner.bl { bottom: 8px; left: 8px; border-width: 0 0 3px 3px; border-bottom-left-radius: 6px; }
+    .corner.br { bottom: 8px; right: 8px; border-width: 0 3px 3px 0; border-bottom-right-radius: 6px; }
+
+    .qr-frame img {
+      width: 214px;
+      height: 214px;
+      display: block;
+      border-radius: 6px;
+    }
+
+    .upi-chip {
+      margin-top: 12px;
+      font-size: 12px;
+      color: #ede9fe;
+      font-weight: 700;
+      background: rgba(124, 58, 237, 0.22);
+      border: 1px solid rgba(167, 139, 250, 0.35);
+      padding: 6px 14px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .shield-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #4ade80;
+    }
+
+    /* Action Buttons */
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: #1a1a26;
+      color: var(--text);
+      border-radius: 11px;
+      padding: 11px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      text-decoration: none;
+      transition: all 0.16s ease;
+      font-family: inherit;
+    }
+    .btn:hover { background: #242436; border-color: #3f3f52; }
+    .btn.phonepe {
+      background: linear-gradient(135deg, #6d28d9, #7c3aed);
+      border-color: rgba(167, 139, 250, 0.45);
+      color: #fff;
+      box-shadow: 0 6px 20px rgba(124, 58, 237, 0.32);
+    }
+    .btn.phonepe:hover { opacity: 0.94; }
+    .btn.primary {
+      background: linear-gradient(135deg, #6366f1, #7c3aed);
+      border-color: transparent;
+      color: #fff;
+      width: 100%;
+      padding: 12px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 6px 22px rgba(99, 102, 241, 0.35);
+    }
+    .btn.primary:hover { opacity: 0.94; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
+
+    /* UTR Card */
+    .utr-box {
+      background: var(--card2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+    .utr-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      gap: 8px;
+    }
+    label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #d4d4d8;
+      margin: 0;
+    }
+    .utr-counter {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .utr-counter.ready { color: #4ade80; }
+    input, select {
+      width: 100%;
+      background: #0a0a10;
+      border: 1.5px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 11px 13px;
+      font-size: 15px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      letter-spacing: 0.08em;
+      margin-bottom: 10px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    select { font-family: inherit; letter-spacing: normal; font-size: 14px; }
+    input:focus, select:focus { border-color: var(--primary-hi); }
+
+    .hint { font-size: 11.5px; color: var(--muted); line-height: 1.5; margin: 10px 0 0; }
+    .msg {
+      margin-top: 12px;
+      padding: 11px 13px;
+      border-radius: 11px;
+      font-size: 13px;
+      line-height: 1.48;
+      display: none;
+    }
+    .msg.show { display: block; }
+    .msg.err { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; }
+    .msg.ok { background: rgba(34, 197, 94, 0.14); border: 1px solid rgba(34, 197, 94, 0.35); color: #86efac; }
+    .msg.warn { background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.35); color: #fde68a; }
+
+    .links {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .links a { color: var(--primary-hi); text-decoration: none; }
+    .links a:hover { text-decoration: underline; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="topbar">
+      <div class="brand">
+        <svg viewBox="0 0 24 24" fill="none">
+          <rect width="24" height="24" rx="7" fill="#6366f1"/>
+          <path d="M12 6.5a5.5 5.5 0 1 0 5.2 7.3H12v-2.4h7.8v.6A7.8 7.8 0 1 1 12 4.2c2.1 0 4 .8 5.4 2.2l-1.7 1.7A5.4 5.4 0 0 0 12 6.5z" fill="#fff"/>
+        </svg>
+        <span>Groza Pay</span>
+      </div>
+      <span id="statusBadge" class="badge">Loading</span>
+    </div>
+
+    <!-- Quick Order Builder (when visited without ?orderId) -->
+    <div id="builderSection" class="hidden">
+      <p class="hint" style="margin-top:0;margin-bottom:14px;">Generate a unique Dynamic PhonePe Wallet QR for any plan or credit top-up.</p>
+      <label for="quickSelect" style="display:block;margin-bottom:6px;">Choose Package</label>
+      <select id="quickSelect">
+        <option value="credits:5">5 Motion Graphics Credits (₹502 incl. GST)</option>
+        <option value="credits:10">10 Motion Graphics Credits (₹1,003 incl. GST)</option>
+        <option value="credits:25">25 Motion Graphics Credits (₹2,508 incl. GST)</option>
+        <option value="plan:editor:month">Editor Plan - Monthly (₹670)</option>
+        <option value="plan:creator:month">Creator Plan - Monthly (₹950)</option>
+        <option value="plan:business:month">Studio Plan - Monthly (₹2,400)</option>
+      </select>
+      <button id="createQuickBtn" class="btn primary" type="button">Generate Dynamic UPI QR</button>
+    </div>
+
+    <!-- Active Order Checkout -->
+    <div id="checkoutSection" class="hidden">
+      <div class="summary">
+        <div class="row">
+          <span class="item-name" id="itemLabel">-</span>
+          <span class="amount" id="amountLabel">₹0</span>
+        </div>
+        <div class="row">
+          <span>Order Ref: <strong id="orderIdLabel" style="color:#e4e4e7;">-</strong></span>
+          <span class="timer-pill" id="timerLabel">Expires in --:--</span>
+        </div>
+      </div>
+
+      <div id="qrWrap" class="qr-panel">
+        <div class="qr-panel-head">
+          <div class="qr-title">⚡ Scan &amp; Pay Exact Amount</div>
+          <div class="upi-apps">
+            <span class="app-pill pp">PhonePe</span>
+            <span class="app-pill">GPay</span>
+            <span class="app-pill">Paytm</span>
+          </div>
+        </div>
+        <div class="qr-stage">
+          <div class="qr-frame">
+            <span class="corner tl"></span>
+            <span class="corner tr"></span>
+            <span class="corner bl"></span>
+            <span class="corner br"></span>
+            <img id="qrImg" alt="PhonePe Dynamic UPI QR" />
+          </div>
+          <div class="upi-chip" id="upiChip">
+            <span class="shield-dot"></span>
+            <span>Groza • Dynamic UPI QR</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="payActions" class="btn-row">
+        <a id="upiAppLink" class="btn phonepe" href="#">Open PhonePe / UPI</a>
+        <button id="copyUpiBtn" class="btn" type="button">Copy Order ID</button>
+      </div>
+
+      <form id="utrForm" class="utr-box">
+        <div class="utr-head">
+          <label for="utrInput">12-Digit UTR / UPI Transaction ID</label>
+          <span id="utrCounter" class="utr-counter">0 chars</span>
+        </div>
+        <input id="utrInput" type="text" maxlength="24" placeholder="e.g. 432198765432 or T261130..." required />
+        <button id="submitUtrBtn" class="btn primary" type="submit">Submit UTR for Verification</button>
+        <p class="hint">Scan with any UPI app, pay the exact locked amount, and paste your 12-digit UTR or Transaction ID from the payment receipt.</p>
+      </form>
+
+      <div id="statusMsg" class="msg"></div>
+
+      <div id="successActions" class="hidden" style="margin-top:14px;">
+        <a id="returnBtn" class="btn primary" style="display:block;" href="/app">Return to Groza App →</a>
+      </div>
+    </div>
+
+    <div class="links">
+      <a href="/app">&larr; Back to Groza App</a>
+      <a href="/app/redeem">Have a Key? Redeem &rarr;</a>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      var orderId = params.get('orderId') || '';
+      var pollHandle = null;
+      var timerHandle = null;
+      var currentOrder = null;
+
+      var statusBadge = document.getElementById('statusBadge');
+      var builderSection = document.getElementById('builderSection');
+      var checkoutSection = document.getElementById('checkoutSection');
+      var itemLabel = document.getElementById('itemLabel');
+      var amountLabel = document.getElementById('amountLabel');
+      var orderIdLabel = document.getElementById('orderIdLabel');
+      var timerLabel = document.getElementById('timerLabel');
+      var qrImg = document.getElementById('qrImg');
+      var upiChip = document.getElementById('upiChip');
+      var upiAppLink = document.getElementById('upiAppLink');
+      var copyUpiBtn = document.getElementById('copyUpiBtn');
+      var utrForm = document.getElementById('utrForm');
+      var utrInput = document.getElementById('utrInput');
+      var utrCounter = document.getElementById('utrCounter');
+      var submitUtrBtn = document.getElementById('submitUtrBtn');
+      var statusMsg = document.getElementById('statusMsg');
+      var successActions = document.getElementById('successActions');
+      var returnBtn = document.getElementById('returnBtn');
+
+      function updateUtrCounter() {
+        var clean = (utrInput.value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+        if (clean !== utrInput.value) utrInput.value = clean;
+        utrCounter.textContent = clean.length >= 10 ? clean.length + ' chars ✓' : clean.length + ' / min 10 chars';
+        utrCounter.className = clean.length >= 10 ? 'utr-counter ready' : 'utr-counter';
+      }
+      utrInput.addEventListener('input', updateUtrCounter);
+
+      function showMessage(text, kind) {
+        statusMsg.textContent = text;
+        statusMsg.className = 'msg show ' + (kind || 'warn');
+      }
+
+      function syncBillingToLocalStorage() {
+        return fetch('/groza-api/payments/billing-state')
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (st) {
+            if (st) {
+              try { localStorage.setItem('groza_billing_state_v1', JSON.stringify(st)); } catch (_) {}
+            }
+          })
+          .catch(function () {});
+      }
+
+      function renderOrder(order) {
+        currentOrder = order;
+        builderSection.classList.add('hidden');
+        checkoutSection.classList.remove('hidden');
+
+        itemLabel.textContent = order.itemLabel;
+        amountLabel.textContent = '₹' + Number(order.amountInr || 0).toLocaleString('en-IN');
+        orderIdLabel.textContent = order.orderId;
+        qrImg.src = order.qrDataUrl;
+        upiChip.innerHTML =
+          '<span class="shield-dot"></span><span>' +
+          (order.payeeName || 'Groza') +
+          ' • ₹' +
+          Number(order.amountInr || 0).toLocaleString('en-IN') +
+          ' · Dynamic QR</span>';
+        upiAppLink.href = order.upiUri;
+        returnBtn.href = order.returnUrl || '/app';
+
+        statusBadge.textContent = order.status.replace(/_/g, ' ');
+        statusBadge.className = 'badge';
+        updateTimer();
+
+        if (order.status === 'VERIFIED') {
+          statusBadge.className = 'badge ok';
+          utrForm.classList.add('hidden');
+          successActions.classList.remove('hidden');
+          showMessage('Payment verified (UTR: ' + (order.utr || 'N/A') + '). Your Groza plan/credits are now active!', 'ok');
+          syncBillingToLocalStorage();
+          if (pollHandle) clearInterval(pollHandle);
+          if (timerHandle) clearInterval(timerHandle);
+          timerLabel.textContent = 'Verified ✓';
+        } else if (order.status === 'PENDING_VERIFICATION') {
+          statusBadge.className = 'badge warn';
+          if (order.utr && !utrInput.value) {
+            utrInput.value = order.utr;
+            updateUtrCounter();
+          }
+          submitUtrBtn.disabled = false;
+          submitUtrBtn.textContent = 'Update UTR Number';
+          showMessage(
+            'UTR ' + order.utr + ' received! Waiting for owner verification (auto-checks every 3s).',
+            'warn'
+          );
+        } else if (order.status === 'REJECTED') {
+          statusBadge.className = 'badge err';
+          submitUtrBtn.disabled = false;
+          submitUtrBtn.textContent = 'Re-submit Valid 12-Digit UTR';
+          showMessage('Verification rejected: ' + (order.rejectionReason || 'UTR mismatch') + '. Please check and re-enter.', 'err');
+        } else if (order.status === 'EXPIRED') {
+          statusBadge.className = 'badge err';
+          submitUtrBtn.disabled = true;
+          showMessage('This QR order expired after 15 minutes. Please generate a fresh QR.', 'err');
+          if (pollHandle) clearInterval(pollHandle);
+          if (timerHandle) clearInterval(timerHandle);
+          timerLabel.textContent = 'Expired';
+        }
+      }
+
+      function updateTimer() {
+        if (!currentOrder || !currentOrder.expiresAt) return;
+        if (currentOrder.status === 'VERIFIED' || currentOrder.status === 'EXPIRED') return;
+        var diff = Math.max(0, Date.parse(currentOrder.expiresAt) - Date.now());
+        var mins = Math.floor(diff / 60000);
+        var secs = Math.floor((diff % 60000) / 1000);
+        timerLabel.textContent = '⏱ ' + String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+        if (diff <= 0) loadOrder(currentOrder.orderId);
+      }
+
+      function loadOrder(id) {
+        return fetch('/groza-api/payments/order/' + encodeURIComponent(id))
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            if (!data.ok || !data.order) throw new Error(data.error || 'Order not found');
+            renderOrder(data.order);
+          })
+          .catch(function (err) {
+            statusBadge.textContent = 'Not Found';
+            statusBadge.className = 'badge err';
+            builderSection.classList.remove('hidden');
+            showMessage(err.message, 'err');
+          });
+      }
+
+      copyUpiBtn.addEventListener('click', function () {
+        var refId = (currentOrder && currentOrder.orderId) || '';
+        if (!refId) return;
+        navigator.clipboard.writeText(refId).then(function () {
+          copyUpiBtn.textContent = '✓ Copied';
+          setTimeout(function () { copyUpiBtn.textContent = 'Copy Order ID'; }, 1500);
+        });
+      });
+
+      utrForm.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        if (!currentOrder) return;
+        var utr = (utrInput.value || '').replace(/[\s-]+/g, '').toUpperCase();
+        if (!/^[A-Z0-9]{10,24}$/.test(utr)) {
+          showMessage('Please enter a valid 12-digit UTR or UPI Transaction ID (10-24 alphanumeric characters).', 'err');
+          return;
+        }
+        submitUtrBtn.disabled = true;
+        fetch('/groza-api/payments/submit-utr', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderId: currentOrder.orderId, utr: utr }),
+        })
+          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (res) {
+            submitUtrBtn.disabled = false;
+            if (!res.ok) {
+              showMessage(res.d.error || 'Failed to submit UTR', 'err');
+              return;
+            }
+            renderOrder(res.d.order);
+          })
+          .catch(function (err) {
+            submitUtrBtn.disabled = false;
+            showMessage(err.message || 'Network error', 'err');
+          });
+      });
+
+      document.getElementById('createQuickBtn').addEventListener('click', function () {
+        var val = document.getElementById('quickSelect').value.split(':');
+        var payload = val[0] === 'plan'
+          ? { kind: 'plan', planCode: val[1], interval: val[2], returnUrl: '/app' }
+          : { kind: 'credits', quantity: Number(val[1] || 5), returnUrl: '/app' };
+        fetch('/groza-api/payments/create-order', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            if (data.ok && data.order) {
+              window.location.href = '/app/pay?orderId=' + encodeURIComponent(data.order.orderId);
+            }
+          });
+      });
+
+      if (orderId) {
+        loadOrder(orderId).then(function () {
+          timerHandle = setInterval(updateTimer, 1000);
+          pollHandle = setInterval(function () {
+            if (currentOrder && currentOrder.status !== 'VERIFIED' && currentOrder.status !== 'EXPIRED') {
+              loadOrder(orderId);
+            }
+          }, 3000);
+        });
+      } else {
+        statusBadge.textContent = 'Create Order';
+        builderSection.classList.remove('hidden');
+      }
+    })();
+  </script>
+</body>
+</html>

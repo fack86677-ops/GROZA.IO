@@ -40,8 +40,8 @@
       email: 'guest@groza.io',
       email_verified: true,
       storage_provider: 'R2',
-      currency: 'USD',
-      country: 'US',
+      currency: 'INR',
+      country: 'IN',
     },
   };
 
@@ -90,20 +90,33 @@
     };
   }
 
+  function isSigninRoute() {
+    var p = window.location.pathname.replace(/\/$/, '');
+    return /\/(signin|signup)$/.test(p);
+  }
+
   function isSigninPreviewMode() {
     var p = window.location.pathname.replace(/\/$/, '');
     var q = window.location.search;
-    return /\/(signin|signup)$/.test(p) && /[?&](login|preview)=(1|signin)\b/i.test(q);
+    return /\/(signin|signup)$/.test(p) || /[?&](login|preview)=(1|signin)\b/i.test(q);
   }
 
   var previewSignin = isSigninPreviewMode();
+  var userSignedOut = false;
 
   function getActiveSession() {
     try {
       var raw = localStorage.getItem(STORAGE_AUTH_KEY);
       if (raw) {
         var parsed = JSON.parse(raw);
-        if (parsed && parsed.access_token && parsed.user) return parsed;
+        if (parsed && parsed.access_token && parsed.user) {
+          if (parsed.user.id === GUEST_USER.id && parsed.user.user_metadata) {
+            parsed.user.user_metadata.currency = 'INR';
+            parsed.user.user_metadata.country = 'IN';
+            try { localStorage.setItem(STORAGE_AUTH_KEY, JSON.stringify(parsed)); } catch (_) {}
+          }
+          return parsed;
+        }
       }
     } catch (_) {}
     return null;
@@ -125,24 +138,25 @@
     seedGuestSession();
   }
 
-  // Intercept OAuth/Sign-in buttons only when user explicitly opens ?login=1 / ?preview=signin
-  if (previewSignin) {
-    document.addEventListener(
-      'click',
-      function (ev) {
-        var btn = ev.target && ev.target.closest ? ev.target.closest('button') : null;
-        if (!btn) return;
-        var label = (btn.textContent || '').toLowerCase();
-        if (label.indexOf('google') !== -1 || label.indexOf('apple') !== -1) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          seedGuestSession();
-          window.location.href = '/app';
-        }
-      },
-      true
-    );
-  }
+  // Handle Google / Apple OAuth buttons on Sign-In & Sign-Up routes
+  document.addEventListener(
+    'click',
+    function (ev) {
+      if (!isSigninRoute() && !previewSignin) return;
+      var btn = ev.target && ev.target.closest ? ev.target.closest('button') : null;
+      if (!btn) return;
+      var label = (btn.textContent || '').toLowerCase();
+      if (label.indexOf('google') !== -1 || label.indexOf('apple') !== -1) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        userSignedOut = false;
+        previewSignin = false;
+        seedGuestSession();
+        window.location.href = '/app';
+      }
+    },
+    true
+  );
 
   // ---------------------------------------------------------------------------
   // Script & Language Normalization (Indic / Perso-Arabic -> Roman / Native)
@@ -910,7 +924,34 @@
     );
   }
 
-  function effectivePlanPayload() {
+  function loadBillingState() {
+    try {
+      var raw = localStorage.getItem('groza_billing_state_v1');
+      if (raw) return JSON.parse(raw);
+    } catch (_) {}
+    return {};
+  }
+
+  async function refreshBillingState() {
+    try {
+      var res = await nativeFetch('/groza-api/payments/billing-state');
+      if (res && res.ok) {
+        var st = await res.json();
+        try { localStorage.setItem('groza_billing_state_v1', JSON.stringify(st)); } catch (_) {}
+        return st;
+      }
+    } catch (_) {}
+    return loadBillingState();
+  }
+
+  function effectivePlanPayload(overrideState) {
+    var bs = overrideState || loadBillingState() || {};
+    var planCode = bs.planCode || 'creator';
+    var planName = bs.planName || 'Creator';
+    var planId = Number(bs.planId) || 3;
+    var billingInterval = bs.billingIntervalLabel || bs.billingInterval || 'month';
+    var extraMotion = Number(bs.extraMotionCredits) || 0;
+    var extra = bs.extraCredits || {};
     return {
       is_org_context: false,
       is_org_member: false,
@@ -918,26 +959,26 @@
       paid_subscription: {
         id: 1,
         uuid: 'sub-groza-creator',
-        payment_provider: 'stripe',
+        payment_provider: 'upi',
       },
       subscription: {
         uuid: 'sub-groza-creator',
-        plan_id: 3,
-        payment_provider: 'stripe',
+        plan_id: planId,
+        payment_provider: 'upi',
         external_sub_id: 'sub_groza_local',
         ended_at: null,
-        period_end: '2099-01-01T00:00:00.000Z',
+        period_end: bs.planExpiresAt || '2099-01-01T00:00:00.000Z',
         cancel_at: null,
-        billing_interval: 'month',
+        billing_interval: billingInterval,
         plans: {
-          code: 'creator',
-          name: 'Creator',
+          code: planCode,
+          name: planName,
           upload_quota_seconds: 36000,
           storage_quota_bytes: 53687091200,
           max_video_duration_seconds: 1800,
           max_translation_seconds: 36000,
           max_mask_seconds: 3600,
-          audio_clean_credits: 100,
+          audio_clean_credits: 100 + (Number(extra.audio_clean) || 0),
           permissions: {
             rendering: true,
             alphaChannelRendering: true,
@@ -957,11 +998,13 @@
         created_at: '2026-01-01T00:00:00.000Z',
       },
       credits: [
-        { feature: 'transcription_sec', balance: 36000 },
-        { feature: 'translation_sec', balance: 36000 },
-        { feature: 'mask', balance: 3600 },
+        { feature: 'transcription_sec', balance: 36000 + (Number(extra.transcription_sec) || 0) },
+        { feature: 'translation_sec', balance: 36000 + (Number(extra.translation_sec) || 0) },
+        { feature: 'mask', balance: 3600 + (Number(extra.mask) || 0) },
+        { feature: 'storage_bytes', balance: Number(extra.storage_bytes) || 0 },
+        { feature: 'alpha', balance: Number(extra.alpha) || 0 },
       ],
-      motion_graphics_credits: 100,
+      motion_graphics_credits: 100 + extraMotion,
     };
   }
 
@@ -977,6 +1020,7 @@
     'data.kalakario.com': true,
     'us.i.posthog.com': true,
     'o4509111247896576.ingest.us.sentry.io': true,
+    'api.exchangerate-api.com': true,
   };
 
   function shouldIntercept(urlStr) {
@@ -999,6 +1043,11 @@
       if (Object.prototype.hasOwnProperty.call(headers, k)) {
         normalizedHeaders[k.toLowerCase()] = headers[k];
       }
+    }
+
+    // 1b. Exchange Rate lock (ensures UI INR matches server QR INR quote)
+    if (host === 'api.exchangerate-api.com') {
+      return jsonResult(200, { result: 'success', base: 'USD', rates: { INR: 85 } });
     }
 
     // 1. Analytics / Sentry / PostHog
@@ -1072,7 +1121,7 @@
     if (host === 'backend.kalakar.io' && path.indexOf('/auth/v1/') === 0) {
       if (path === '/auth/v1/user') {
         var cur = getActiveSession();
-        if (!cur && previewSignin) {
+        if (!cur && (previewSignin || userSignedOut || isSigninRoute())) {
           return jsonResult(401, { error: 'not_authenticated', message: 'Not authenticated' });
         }
         var sess = cur || seedGuestSession();
@@ -1090,9 +1139,11 @@
         var created = createSession(payload.email || 'guest@groza.io', payload.data && payload.data.full_name);
         localStorage.setItem(STORAGE_AUTH_KEY, JSON.stringify(created));
         previewSignin = false;
+        userSignedOut = false;
         return jsonResult(200, created);
       }
       if (path === '/auth/v1/logout') {
+        userSignedOut = true;
         localStorage.removeItem(STORAGE_AUTH_KEY);
         return jsonResult(204, '');
       }
@@ -1103,7 +1154,8 @@
     if (host === 'backend.kalakar.io' && path.indexOf('/rest/v1/rpc/') === 0) {
       var fn = path.replace('/rest/v1/rpc/', '');
       if (fn === 'get_effective_plan_data') {
-        return jsonResult(200, effectivePlanPayload());
+        var freshBilling = await refreshBillingState();
+        return jsonResult(200, effectivePlanPayload(freshBilling));
       }
       return jsonResult(200, { ok: true });
     }
@@ -1333,7 +1385,79 @@
       }
 
       if (path === '/api/v1/user/country-currency') {
-        return jsonResult(200, { country: 'US', currency: 'USD' });
+        return jsonResult(200, { country: 'IN', currency: 'INR' });
+      }
+
+      async function createDynamicQrOrder(quotePayload) {
+        var resp = await nativeFetch('/groza-api/payments/create-order', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(quotePayload),
+        });
+        var data = await resp.json();
+        if (!resp.ok || !data.ok || !data.order) {
+          return jsonResult(resp.status || 500, { error: (data && data.error) || 'Failed to create UPI QR order' });
+        }
+        var payUrl = '/app/pay?orderId=' + encodeURIComponent(data.order.orderId);
+        return jsonResult(200, {
+          ok: true,
+          url: payUrl,
+          link_url: payUrl,
+          payment_link: { link_url: payUrl },
+          action: 'upgrade',
+          orderId: data.order.orderId,
+          order: data.order,
+        });
+      }
+
+      if (path === '/api/v1/billing/checkout' && method === 'POST') {
+        var bBody = ensureJsonBody(rawBody);
+        if (String(bBody.planType || '').toLowerCase() === 'credits') {
+          return await createDynamicQrOrder({
+            kind: 'credits',
+            quantity: Number(bBody.amount) || 5,
+            returnUrl: bBody.returnUrl || '/app',
+          });
+        }
+        return await createDynamicQrOrder({
+          kind: 'plan',
+          planCode: bBody.planType || 'creator',
+          interval: bBody.interval || 'monthly',
+          returnUrl: '/app/subscriptions',
+        });
+      }
+
+      if (path === '/api/v1/billing/cashfree/payment-link' && method === 'POST') {
+        var cBody = ensureJsonBody(rawBody);
+        return await createDynamicQrOrder({
+          kind: 'credits',
+          quantity: Number(cBody.quantity) || 5,
+          customerPhone: cBody.customer_phone || '',
+          returnUrl: '/app',
+        });
+      }
+
+      if (path === '/api/v1/billing/credits/checkout' && method === 'POST') {
+        var aBody = ensureJsonBody(rawBody);
+        return await createDynamicQrOrder({
+          kind: 'addon',
+          packs: Array.isArray(aBody.packs) ? aBody.packs : [],
+          customerPhone: aBody.phone || '',
+          returnUrl: '/app/subscriptions',
+        });
+      }
+
+      if ((path === '/api/v1/upi/subscriptions' || path.indexOf('/api/v1/upi/subscriptions/') === 0) && (method === 'POST' || method === 'PUT')) {
+        var uBody = ensureJsonBody(rawBody);
+        var rawPlanId = String(uBody.new_plan_id || uBody.plan_id || 'creator_monthly');
+        var parts = rawPlanId.split('_');
+        return await createDynamicQrOrder({
+          kind: 'plan',
+          planCode: parts[0] || 'creator',
+          interval: parts[1] || 'monthly',
+          customerPhone: uBody.phone_number || '',
+          returnUrl: '/app/subscriptions',
+        });
       }
 
       if (path === '/api/v1/aura') {
