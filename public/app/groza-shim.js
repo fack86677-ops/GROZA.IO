@@ -372,13 +372,80 @@
   // ---------------------------------------------------------------------------
   // Caption & Page Builders (matches Groza transcription.json & pages.json)
   // ---------------------------------------------------------------------------
+  var SHIM_STOP_WORDS = {
+    a:1,an:1,the:1,and:1,or:1,but:1,if:1,so:1,of:1,on:1,in:1,to:1,at:1,by:1,from:1,with:1,as:1,
+    is:1,am:1,are:1,was:1,were:1,be:1,been:1,have:1,has:1,had:1,do:1,does:1,did:1,will:1,would:1,
+    can:1,could:1,this:1,that:1,these:1,those:1,it:1,its:1,i:1,me:1,my:1,we:1,our:1,you:1,your:1,
+    he:1,him:1,his:1,she:1,her:1,they:1,them:1,their:1,for:1,not:1,just:1,also:1,too:1,there:1,here:1,
+    hai:1,hain:1,tha:1,thi:1,the:1,ho:1,hota:1,hoti:1,hun:1,hoon:1,ka:1,ki:1,ke:1,ko:1,se:1,pe:1,par:1,
+    mein:1,me:1,mai:1,main:1,aur:1,ya:1,bhi:1,toh:1,hi:1,na:1,ne:1,ye:1,yeh:1,wo:1,woh:1,vo:1,voh:1,
+    jo:1,kya:1,ek:1,koi:1,kuch:1,sab:1,hum:1,tum:1,aap:1,mera:1,meri:1,mere:1,kar:1,raha:1,rahi:1,rahe:1,
+    matlab:1,yaar:1,arre:1,bhai:1,ji:1
+  };
+
+  function isShimStopWord(text) {
+    var clean = String(text || '').toLowerCase().replace(/^[^\w\u0600-\u06FF\u0900-\u0D7F]+|[^\w\u0600-\u06FF\u0900-\u0D7F]+$/g, '');
+    if (!clean || clean.length < 2) return true;
+    if (/^\d+$/.test(clean)) return false;
+    return !!SHIM_STOP_WORDS[clean];
+  }
+
+  function applyShimAutoEmphasis(words) {
+    if (!words || !words.length) return words || [];
+    var hasSpot = words.some(function (w) { return w.emphasis === 'spotlight'; });
+    var hasEmp = words.some(function (w) { return w.emphasis === 'emphasize'; });
+    if (words.length < 3 || (hasSpot && hasEmp)) return words;
+
+    var durs = words.map(function (w) { return Math.max(0.05, w.end - w.start); }).sort(function (a, b) { return a - b; });
+    var med = durs[Math.floor(durs.length * 0.5)] || 0.25;
+    var candidates = words.map(function (w, idx) {
+      if (isShimStopWord(w.text)) return { idx: idx, score: -1 };
+      var clean = String(w.text || '').replace(/[^\w\u0600-\u06FF\u0900-\u0D7F]/g, '');
+      var score = Math.min(5, clean.length * 0.55);
+      if (/\d/.test(clean)) score += 4.5;
+      if (idx > 0 && /^[A-Z]/.test(w.text) && !/[.!?]$/.test(words[idx - 1].text)) score += 2.2;
+      score += Math.max(0.5, Math.min(2.2, (w.end - w.start) / med)) * 1.6;
+      if (/[!?,]$/.test(w.text)) score += 1.4;
+      return { idx: idx, score: score };
+    }).filter(function (c) { return c.score > 0; }).sort(function (a, b) { return b.score - a.score; });
+
+    var spotIndices = [];
+    words.forEach(function (w, i) { if (w.emphasis === 'spotlight') spotIndices.push(i); });
+    var targetSpots = hasSpot ? spotIndices.length : Math.max(1, Math.round(words.length / 12));
+    for (var s = 0; s < candidates.length && spotIndices.length < targetSpots; s++) {
+      var ci = candidates[s].idx;
+      var tooClose = spotIndices.some(function (si) { return Math.abs(si - ci) < 6; });
+      if (tooClose) continue;
+      words[ci].emphasis = 'spotlight';
+      spotIndices.push(ci);
+    }
+    var targetEmp = Math.max(1, Math.round(words.length * 0.18));
+    var curEmp = words.filter(function (w) { return w.emphasis === 'emphasize'; }).length;
+    for (var e = 0; e < candidates.length && curEmp < targetEmp; e++) {
+      var wi = candidates[e].idx;
+      if (words[wi].emphasis) continue;
+      if (wi > 0 && words[wi - 1].emphasis && wi + 1 < words.length && words[wi + 1].emphasis) continue;
+      words[wi].emphasis = 'emphasize';
+      curEmp++;
+    }
+    return words;
+  }
+
   function buildCaptionsAndPages(rawWords) {
     var words = (rawWords || [])
       .map(function (w) {
         var text = String(w.text || '').trim();
         var start = Number(w.start || 0);
         var end = Math.max(start + 0.05, Number(w.end || start + 0.3));
-        return text ? { type: 'word', text: text, start: start, end: end } : null;
+        if (!text) return null;
+        var out = { type: 'word', text: text, start: start, end: end };
+        if (w.emphasis === 'emphasize' || w.emphasis === 'spotlight') {
+          out.emphasis = w.emphasis;
+        }
+        if (w.nativeText) {
+          out.nativeText = w.nativeText;
+        }
+        return out;
       })
       .filter(Boolean);
 
@@ -386,31 +453,40 @@
       words = [
         { type: 'word', text: 'Welcome', start: 0.1, end: 0.55 },
         { type: 'word', text: 'to', start: 0.56, end: 0.72 },
-        { type: 'word', text: 'Groza', start: 0.74, end: 1.25 },
-        { type: 'word', text: 'captions.', start: 1.28, end: 1.9 },
+        { type: 'word', text: 'Groza', start: 0.74, end: 1.25, emphasis: 'spotlight' },
+        { type: 'word', text: 'captions.', start: 1.28, end: 1.9, emphasis: 'emphasize' },
       ];
     }
+
+    words = applyShimAutoEmphasis(words);
 
     var captionPages = [];
     var bucket = [];
     var MAX_WORDS = 4;
     var MAX_CHARS = 28;
 
+    function makeWordToken(item) {
+      var fromMs = Math.round(item.word.start * 1000);
+      var toMs = Math.round(item.word.end * 1000);
+      var tok = {
+        id: item.index,
+        text: item.word.text,
+        fromMs: fromMs,
+        toMs: toMs,
+      };
+      if (item.word.emphasis) tok.emphasis = item.word.emphasis;
+      if (item.word.nativeText) tok.nativeText = item.word.nativeText;
+      return tok;
+    }
+
     function flushBucket() {
       if (!bucket.length) return;
       var tokens = [];
       for (var i = 0; i < bucket.length; i++) {
-        var item = bucket[i];
-        var fromMs = Math.round(item.word.start * 1000);
-        var toMs = Math.round(item.word.end * 1000);
-        tokens.push({
-          id: item.index,
-          text: item.word.text,
-          fromMs: fromMs,
-          toMs: toMs,
-        });
+        var tok = makeWordToken(bucket[i]);
+        tokens.push(tok);
         if (i < bucket.length - 1) {
-          tokens.push({ id: -1, text: ' ', fromMs: toMs, toMs: toMs });
+          tokens.push({ id: -1, text: ' ', fromMs: tok.toMs, toMs: tok.toMs });
         }
       }
       captionPages.push({
@@ -427,6 +503,17 @@
 
     for (var i = 0; i < words.length; i++) {
       var w = words[i];
+      if (w.emphasis === 'spotlight') {
+        flushBucket();
+        var sTok = makeWordToken({ index: i, word: w });
+        captionPages.push({
+          text: sTok.text,
+          startMs: sTok.fromMs,
+          tokens: [sTok],
+        });
+        continue;
+      }
+
       var prev = bucket.length ? bucket[bucket.length - 1].word : null;
       var currentChars = bucket.reduce(function (sum, b) {
         return sum + b.word.text.length + 1;
@@ -457,22 +544,22 @@
   var DEMO_SAMPLE_WORDS = [
     { text: 'Welcome', start: 0.2, end: 0.65 },
     { text: 'to', start: 0.66, end: 0.85 },
-    { text: 'Groza,', start: 0.86, end: 1.38 },
+    { text: 'Groza,', start: 0.86, end: 1.38, emphasis: 'spotlight' },
     { text: 'the', start: 1.5, end: 1.68 },
-    { text: 'fastest', start: 1.7, end: 2.2 },
+    { text: 'fastest', start: 1.7, end: 2.2, emphasis: 'emphasize' },
     { text: 'way', start: 2.22, end: 2.55 },
     { text: 'to', start: 2.56, end: 2.75 },
     { text: 'create', start: 2.76, end: 3.2 },
-    { text: 'studio', start: 3.22, end: 3.72 },
+    { text: 'studio', start: 3.22, end: 3.72, emphasis: 'emphasize' },
     { text: 'captions.', start: 3.74, end: 4.45 },
     { text: 'Edit', start: 4.75, end: 5.1 },
     { text: 'every', start: 5.12, end: 5.5 },
-    { text: 'word,', start: 5.52, end: 5.95 },
-    { text: 'customize', start: 6.1, end: 6.75 },
+    { text: 'word,', start: 5.52, end: 5.95, emphasis: 'spotlight' },
+    { text: 'customize', start: 6.1, end: 6.75, emphasis: 'emphasize' },
     { text: 'your', start: 6.76, end: 7.05 },
     { text: 'templates,', start: 7.06, end: 7.75 },
     { text: 'and', start: 7.9, end: 8.15 },
-    { text: 'export', start: 8.16, end: 8.7 },
+    { text: 'export', start: 8.16, end: 8.7, emphasis: 'emphasize' },
     { text: 'right', start: 8.72, end: 9.05 },
     { text: 'from', start: 9.06, end: 9.35 },
     { text: 'your', start: 9.36, end: 9.65 },

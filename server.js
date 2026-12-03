@@ -838,7 +838,23 @@ const GEMINI_LANG_NAMES = {
   de: 'German',
 };
 
-function buildGeminiTranscribePrompt({ language, scriptLanguage, translationLanguage, enableEmojis, durationSeconds }) {
+function formatSpeechRegionsHint(islands) {
+  if (!Array.isArray(islands) || !islands.length) return '';
+  const merged = [];
+  for (const isl of islands) {
+    const prev = merged[merged.length - 1];
+    if (prev && isl.start - prev.end <= 0.4) {
+      prev.end = isl.end;
+    } else {
+      merged.push({ start: isl.start, end: isl.end });
+    }
+  }
+  const shown = merged.slice(0, 12).map((r) => `${r.start.toFixed(2)}s-${r.end.toFixed(2)}s`);
+  const endT = merged[merged.length - 1].end.toFixed(2);
+  return { summary: shown.join(', '), lastActiveEnd: Number(endT), regions: merged };
+}
+
+function buildGeminiTranscribePrompt({ language, scriptLanguage, translationLanguage, enableEmojis, durationSeconds, islands }) {
   const rawLang = String(language || 'en').toLowerCase().trim();
   const baseLang = rawLang.split('-')[0];
   const langName = GEMINI_LANG_NAMES[rawLang] || GEMINI_LANG_NAMES[baseLang] || rawLang || 'the spoken language';
@@ -846,7 +862,7 @@ function buildGeminiTranscribePrompt({ language, scriptLanguage, translationLang
 
   let scriptRule = `Write captions accurately in the standard script for ${langName}.`;
   if (rawLang === 'hi-en' || script === 'roman' || script === 'latin') {
-    scriptRule = `Write ALL words in natural, readable Roman Latin script (e.g., "namaste doston aaj hum baat karenge"), keeping English words in normal English spelling.`;
+    scriptRule = `Write ALL words strictly in readable Roman Latin script (A-Z letters only, e.g., "theek hai wo main kar lunga"), keeping English words in normal English spelling. NEVER use Devanagari or non-Latin characters in either "transcript" or "words".`;
   } else if (baseLang === 'hi') {
     scriptRule = 'Write Hindi words in clean Devanagari script and any English loanwords cleanly.';
   } else if (baseLang === 'pa' && script === 'gurmukhi') {
@@ -855,35 +871,82 @@ function buildGeminiTranscribePrompt({ language, scriptLanguage, translationLang
     scriptRule = 'Write Urdu words in clean Urdu Perso-Arabic script.';
   }
 
+  const regionHint = formatSpeechRegionsHint(islands);
   const parts = [
-    `Listen carefully to the audio${durationSeconds > 0 ? ` (${durationSeconds.toFixed(2)}s long)` : ''} and transcribe every spoken word verbatim with precise word-level start and end timestamps in seconds.`,
+    `Listen to the ENTIRE audio clip from 0.00s to ${durationSeconds > 0 ? `${durationSeconds.toFixed(2)}s` : 'the very end'}, continuing past EVERY pause or silence until the final spoken word finishes, and transcribe EVERY SINGLE spoken word verbatim with precise word-level start and end timestamps in seconds.`,
     `Expected spoken language: ${langName}.`,
     scriptRule,
   ];
+  if (regionHint) {
+    parts.push(`Detected active speech segments run up to ${regionHint.lastActiveEnd.toFixed(2)}s across [${regionHint.summary}]. You MUST cover ALL speech segments through ${regionHint.lastActiveEnd.toFixed(2)}s without stopping early at mid-clip pauses.`);
+  }
 
   if (translationLanguage) {
     const trCode = String(translationLanguage).toLowerCase().trim();
     const trName = GEMINI_LANG_NAMES[trCode] || trCode;
-    parts.push(`Translate the spoken caption words naturally into ${trName} while keeping the exact word-level start and end timestamps aligned to the spoken rhythm.`);
+    parts.push(`Translate the spoken caption words naturally into ${trName} while keeping EVERY word and exact word-level start and end timestamps aligned to the spoken rhythm.`);
   }
   if (enableEmojis) {
     parts.push('Include occasional fitting inline emojis attached at the end of expressive phrases where helpful for reels.');
   }
 
   parts.push(
-    'Rules:\n' +
-      '- Each item in "words" must represent one spoken word with numeric "start" and "end" in decimal seconds starting from 0.0.\n' +
-      '- Never hallucinate words during silence; if there is no clear speech, return {"words":[]}.\n' +
-      '- Keep punctuation attached cleanly to words where natural.\n' +
+    'Strict Completeness & Auto-Highlight Rules:\n' +
+      '- First output "transcript": the complete, exact word-for-word spoken text across ALL spoken regions from start to finish. NEVER skip, drop, omit, merge, paraphrase, or summarize ANY spoken word—including soft, fast, filler, or tiny words like "the", "a", "an", "to", "is", "in", "and", "or", "yaar", "na", "hai", "ki", "ka", "ke", "ko", "mein", "bhi", "toh", "se", "par".\n' +
+      '- Next output "words": MUST contain EVERY SINGLE word from "transcript" in the exact same order (1 item per word with decimal "start" and "end" in seconds starting from 0.0). Double-check that zero words between start and end were left out.\n' +
+      '- Set "emphasis" on each word automatically to power kinetic captions:\n' +
+      '  * "spotlight": ONLY 1-2 highest-impact peak/reveal hero words across this clip (~1 per 8-14 words, max ~10% of words) — the single main hook or punchline noun/verb/number. NEVER on stop-words or consecutive words.\n' +
+      '  * "emphasize": meaningful content keywords (key actions, adjectives, numbers, topics, names — ~15-22% of words). NEVER on articles, prepositions, pronouns, or auxiliary verbs.\n' +
+      '  * "none": all normal connecting and supporting words.\n' +
+      '- Do not invent words during silence, and never quit before the last spoken segment completes.\n' +
       '- Return strictly valid JSON matching the schema.'
   );
   return parts.join('\n');
 }
 
-function sanitizeGeminiWords(rawWords, durationSeconds) {
-  if (!Array.isArray(rawWords)) return [];
+const GROZA_STOP_WORDS = new Set([
+  'a','an','the','and','or','but','if','so','yet','for','nor','of','on','in','to','at','by','from','with','as',
+  'is','am','are','was','were','be','been','being','have','has','had','do','does','did','will','would','shall',
+  'should','can','could','may','might','must','this','that','these','those','it','its','i','me','my','we','us',
+  'our','you','your','he','him','his','she','her','they','them','their','who','what','which','when','where',
+  'why','how','all','some','no','not','just','very','also','too','then','than','there','here','up','down','out',
+  // Common Hinglish romanized stop/connecting words
+  'hai','hain','tha','thi','the','ho','hota','hoti','hote','hun','hoon','ka','ki','ke','ko','se','pe','par',
+  'mein','me','mai','main','aur','ya','bhi','to','toh','hi','na','ne','ye','yeh','wo','woh','vo','voh','jo',
+  'kya','kaise','jab','tab','ab','ek','koi','kuch','sab','hum','tum','aap','tu','mera','meri','mere','tera',
+  'apna','apne','apni','iske','uske','jaise','waise','wala','wali','wale','kar','karna','karke','karo','karenge',
+  'raha','rahi','rahe','gaya','gayi','gaye','liya','diya','bol','baat','matlab','yaar','arre','are','bhai','ji',
+  // Common Devanagari Hindi stop/connecting words
+  'है','हैं','था','थी','थे','हो','हुआ','हुई','हुए','का','की','के','को','से','में','पर','और','या','भी','तो','ही',
+  'ना','ने','यह','ये','वह','वो','जो','क्या','एक','कोई','कुछ','सब','हम','तुम','आप','मैं','मेरा','मेरी','मेरे',
+  'अपने','कर','रहा','रही','रहे','गया','गई','नहीं','हाँ','हां','मतलब','यार','भाई','जैसे'
+]);
+
+function normalizeHighlightTag(val) {
+  const s = String(val || '').toLowerCase().trim();
+  if (s === 'spotlight') return 'spotlight';
+  if (s === 'emphasize' || s === 'emphasis') return 'emphasize';
+  return undefined;
+}
+
+function isStopWordToken(text) {
+  const clean = String(text || '')
+    .toLowerCase()
+    .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+  if (!clean || clean.length < 2) return true;
+  if (/^\d+$/.test(clean)) return false;
+  return GROZA_STOP_WORDS.has(clean);
+}
+
+function normalizeTokenForMatch(text) {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, '');
+}
+
+function expandRawGeminiWords(rawWords) {
   const expanded = [];
-  for (const item of rawWords) {
+  for (const item of Array.isArray(rawWords) ? rawWords : []) {
     if (!item) continue;
     const rawText = String(item.text || '').trim();
     if (!rawText) continue;
@@ -891,18 +954,156 @@ function sanitizeGeminiWords(rawWords, durationSeconds) {
     const eRaw = Number(item.end);
     const start = Number.isFinite(sRaw) && sRaw >= 0 ? sRaw : 0;
     const end = Number.isFinite(eRaw) && eRaw > start ? eRaw : start + 0.25;
+    const emp = normalizeHighlightTag(item.emphasis);
     const tokens = rawText.split(/\s+/).filter(Boolean);
     if (tokens.length === 1) {
-      expanded.push({ text: tokens[0], start, end });
+      expanded.push({ text: tokens[0], start, end, ...(emp ? { emphasis: emp } : {}) });
     } else {
+      const weights = tokens.map((tok) => syllableWeight(tok));
+      const sumW = weights.reduce((a, b) => a + b, 0) || tokens.length;
       const span = Math.max(0.08 * tokens.length, end - start);
-      const step = span / tokens.length;
+      let cur = start;
       tokens.forEach((tok, idx) => {
-        const ws = start + idx * step;
-        expanded.push({ text: tok, start: ws, end: ws + step });
+        const dt = (weights[idx] / sumW) * span;
+        const tokEmp = emp && !isStopWordToken(tok) && idx === tokens.length - 1 ? emp : undefined;
+        expanded.push({
+          text: tok,
+          start: cur,
+          end: cur + dt,
+          ...(tokEmp ? { emphasis: tokEmp } : {}),
+        });
+        cur += dt;
       });
     }
   }
+  return expanded;
+}
+
+function allocateSpanWords(tokens, spanStart, spanEnd) {
+  const out = [];
+  if (!tokens.length) return out;
+  const s0 = Math.max(0, spanStart);
+  const s1 = Math.max(s0 + 0.06 * tokens.length, spanEnd);
+  const span = s1 - s0;
+  const weights = tokens.map((tok) => syllableWeight(tok));
+  const sumW = weights.reduce((a, b) => a + b, 0) || tokens.length;
+  let cur = s0;
+  for (let i = 0; i < tokens.length; i++) {
+    const dt = (weights[i] / sumW) * span;
+    out.push({ text: tokens[i], start: cur, end: cur + dt });
+    cur += dt;
+  }
+  return out;
+}
+
+function reconcileTranscriptAndWords(transcript, rawWords, durationSeconds) {
+  const expanded = expandRawGeminiWords(rawWords);
+  const tTokens = String(transcript || '')
+    .trim()
+    .split(/\s+/)
+    .filter((t) => /[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(t));
+  if (!tTokens.length) return expanded;
+  const effDur = Number.isFinite(durationSeconds) && durationSeconds > 0
+    ? durationSeconds
+    : expanded.length
+      ? Math.max(expanded[expanded.length - 1].end, 0.5)
+      : Math.max(1, tTokens.length * 0.35);
+  if (!expanded.length) {
+    return allocateSpanWords(tTokens, 0.05, Math.max(0.3, effDur - 0.05));
+  }
+  if (tTokens.length * expanded.length > 25000) {
+    return expanded;
+  }
+
+  const m = tTokens.length;
+  const n = expanded.length;
+  const tNorm = tTokens.map(normalizeTokenForMatch);
+  const wNorm = expanded.map((w) => normalizeTokenForMatch(w.text));
+
+  // Standard LCS table to align transcript tokens cleanly with timed words
+  const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
+  for (let i = m - 1; i >= 0; i--) {
+    for (let j = n - 1; j >= 0; j--) {
+      if (tNorm[i] && tNorm[i] === wNorm[j]) {
+        dp[i][j] = dp[i + 1][j + 1] + 1;
+      } else {
+        dp[i][j] = dp[i + 1][j] >= dp[i][j + 1] ? dp[i + 1][j] : dp[i][j + 1];
+      }
+    }
+  }
+
+  const anchors = [];
+  let i = 0;
+  let j = 0;
+  while (i < m && j < n) {
+    if (tNorm[i] && tNorm[i] === wNorm[j]) {
+      anchors.push([i, j]);
+      i++;
+      j++;
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      i++;
+    } else {
+      j++;
+    }
+  }
+
+  const out = [];
+  let prevTi = -1;
+  let prevWi = -1;
+  const anchorList = [...anchors, [m, n]];
+
+  for (const [ti, wi] of anchorList) {
+    const gapT = tTokens.slice(prevTi + 1, ti);
+    const gapW = expanded.slice(prevWi + 1, wi);
+
+    if (gapT.length && !gapW.length) {
+      const s0 = prevWi >= 0 ? expanded[prevWi].end : Math.max(0, (wi < n ? expanded[wi].start : effDur) - gapT.length * 0.25);
+      const s1 = wi < n ? expanded[wi].start : effDur;
+      out.push(...allocateSpanWords(gapT, s0, Math.max(s0 + 0.06 * gapT.length, s1)));
+    } else if (gapT.length && gapW.length) {
+      const s0 = gapW[0].start;
+      const s1 = gapW[gapW.length - 1].end;
+      if (gapT.length > gapW.length) {
+        const filled = allocateSpanWords(gapT, s0, Math.max(s0 + 0.06 * gapT.length, s1));
+        for (let k = 0; k < filled.length; k++) {
+          const wRef = gapW[Math.min(gapW.length - 1, Math.floor((k * gapW.length) / filled.length))];
+          if (wRef && wRef.emphasis && !isStopWordToken(filled[k].text)) {
+            filled[k].emphasis = wRef.emphasis;
+          }
+        }
+        out.push(...filled);
+      } else {
+        out.push(...gapW);
+      }
+    } else if (!gapT.length && gapW.length) {
+      out.push(...gapW);
+    }
+
+    if (ti < m && wi < n) {
+      const matched = expanded[wi];
+      out.push({
+        text: matched.text.length >= tTokens[ti].length ? matched.text : tTokens[ti],
+        start: matched.start,
+        end: matched.end,
+        ...(matched.emphasis ? { emphasis: matched.emphasis } : {}),
+      });
+    }
+    prevTi = ti;
+    prevWi = wi;
+  }
+
+  return out;
+}
+
+function sanitizeGeminiWords(rawWords, durationSeconds) {
+  const expanded = Array.isArray(rawWords) && rawWords.length && rawWords[0].start !== undefined && !String(rawWords[0].text || '').includes(' ')
+    ? rawWords.map((w) => ({
+        text: String(w.text || '').trim(),
+        start: Number(w.start) || 0,
+        end: Math.max((Number(w.start) || 0) + 0.05, Number(w.end) || (Number(w.start) || 0) + 0.25),
+        ...(normalizeHighlightTag(w.emphasis) ? { emphasis: normalizeHighlightTag(w.emphasis) } : {}),
+      })).filter((w) => w.text)
+    : expandRawGeminiWords(rawWords);
 
   const maxDur = Number.isFinite(durationSeconds) && durationSeconds > 0 ? durationSeconds + 0.25 : Infinity;
   let cursor = 0;
@@ -920,10 +1121,96 @@ function sanitizeGeminiWords(rawWords, durationSeconds) {
       text: w.text,
       start: Number(start.toFixed(3)),
       end: Number(end.toFixed(3)),
+      ...(w.emphasis ? { emphasis: w.emphasis } : {}),
     });
     cursor = end;
   }
   return cleaned;
+}
+
+function applyAutoEmphasis(words) {
+  if (!Array.isArray(words) || !words.length) return [];
+  const items = words.map((w) => {
+    const rawEmp = normalizeHighlightTag(w.emphasis);
+    const emp = rawEmp && !isStopWordToken(w.text) ? rawEmp : undefined;
+    return {
+      text: w.text,
+      start: w.start,
+      end: w.end,
+      ...(emp ? { emphasis: emp } : {}),
+    };
+  });
+
+  const durs = items.map((w) => Math.max(0.05, w.end - w.start)).sort((a, b) => a - b);
+  const medDur = durs[Math.floor(durs.length * 0.5)] || 0.25;
+
+  const scored = items.map((w, idx) => {
+    if (isStopWordToken(w.text)) return { idx, score: -1 };
+    const clean = String(w.text || '').replace(/[^\p{L}\p{N}]/gu, '');
+    let score = Math.min(5, clean.length * 0.55);
+    if (/\d/.test(clean)) score += 4.5;
+    if (idx > 0 && /^[A-Z]/.test(String(w.text || '')) && !/[.!?]$/.test(items[idx - 1].text)) score += 2.2;
+    const durRatio = Math.max(0.5, Math.min(2.2, (w.end - w.start) / medDur));
+    score += durRatio * 1.6;
+    if (/[!?,]$/.test(w.text)) score += 1.4;
+    if (idx >= Math.floor(items.length * 0.15) && idx <= Math.floor(items.length * 0.9)) score += 0.6;
+    return { idx, score };
+  });
+  const scoreMap = new Map(scored.map((s) => [s.idx, s.score]));
+
+  if (items.length < 3) return items;
+
+  // Balance existing Spotlight tags: keep spacing >= 5 words & max ~1 per 8 words
+  const maxSpots = Math.max(1, Math.round(items.length / 8));
+  const minSpotGap = 5;
+  const spotRanked = items
+    .map((w, idx) => (w.emphasis === 'spotlight' ? { idx, score: scoreMap.get(idx) || 0 } : null))
+    .filter(Boolean)
+    .sort((a, b) => b.score - a.score);
+  const keptSpots = [];
+  for (const s of spotRanked) {
+    if (keptSpots.length < maxSpots && !keptSpots.some((k) => Math.abs(k - s.idx) < minSpotGap)) {
+      keptSpots.push(s.idx);
+    } else {
+      items[s.idx].emphasis = 'emphasize';
+    }
+  }
+
+  const candidates = scored.filter((c) => c.score > 0).sort((a, b) => b.score - a.score);
+  const targetSpots = keptSpots.length > 0 ? keptSpots.length : Math.max(1, Math.round(items.length / 12));
+  for (const c of candidates) {
+    if (keptSpots.length >= targetSpots) break;
+    if (keptSpots.some((sIdx) => Math.abs(sIdx - c.idx) < minSpotGap)) continue;
+    items[c.idx].emphasis = 'spotlight';
+    keptSpots.push(c.idx);
+  }
+
+  // Balance Emphasize tags: avoid over-cluttering short clips while ensuring key words stand out
+  const maxEmp = Math.max(2, Math.round(items.length * 0.25));
+  const targetEmp = Math.max(1, Math.min(maxEmp, Math.round(items.length * 0.22)));
+  const existingEmp = items
+    .map((w, idx) => (w.emphasis === 'emphasize' ? { idx, score: scoreMap.get(idx) || 0 } : null))
+    .filter(Boolean)
+    .sort((a, b) => b.score - a.score);
+  if (existingEmp.length > maxEmp) {
+    for (let k = maxEmp; k < existingEmp.length; k++) {
+      delete items[existingEmp[k].idx].emphasis;
+    }
+  }
+
+  let curEmp = items.filter((w) => w.emphasis === 'emphasize').length;
+  for (const c of candidates) {
+    if (curEmp >= targetEmp) break;
+    const w = items[c.idx];
+    if (w.emphasis) continue;
+    const prevEmp = c.idx > 0 && items[c.idx - 1].emphasis;
+    const nextEmp = c.idx + 1 < items.length && items[c.idx + 1].emphasis;
+    if (prevEmp && nextEmp) continue;
+    w.emphasis = 'emphasize';
+    curEmp++;
+  }
+
+  return items;
 }
 
 function analyzeWavRms(buf) {
@@ -968,14 +1255,14 @@ function analyzeWavRms(buf) {
   const sorted = bins.map((b) => b.rms).sort((a, b) => a - b);
   const floor = sorted[Math.floor(sorted.length * 0.12)] || 0;
   const p95 = sorted[Math.floor(sorted.length * 0.95)] || 0.05;
-  const thr = Math.max(0.010, floor * 2.2, p95 * 0.075);
+  const thr = Math.max(0.0045, floor * 1.65, Math.min(0.022, p95 * 0.038));
 
   const rawActive = bins.map((b) => b.rms >= thr);
   const active = rawActive.slice();
   let lastTrue = -999;
   for (let i = 0; i < rawActive.length; i++) {
     if (rawActive[i]) {
-      if (i - lastTrue > 1 && i - lastTrue <= 10) {
+      if (i - lastTrue > 1 && i - lastTrue <= 16) {
         for (let k = lastTrue + 1; k < i; k++) active[k] = true;
       }
       lastTrue = i;
@@ -1078,6 +1365,7 @@ function alignWordsToAcousticEnvelope(words, wavInfo) {
       text: w.text,
       start: Number(start.toFixed(3)),
       end: Number(end.toFixed(3)),
+      ...(w.emphasis ? { emphasis: w.emphasis } : {}),
     };
   });
 }
@@ -1089,9 +1377,14 @@ async function callGeminiTranscribe({ apiKey, audioBase64, mimeType, prompt }) {
     'gemini-3.5-flash-lite',
     'gemini-flash-lite-latest',
     'gemini-3.1-flash-lite',
+    'gemini-3.1-flash-lite-preview',
+    'gemini-flash-latest',
+    'gemini-3-flash-preview',
     'gemini-3.5-flash',
     'gemini-3.6-flash',
+    'gemini-3.7-flash',
     'gemini-3.8-flash',
+    'gemini-2.5-flash-lite',
   ].filter((m, i, arr) => Boolean(m) && arr.indexOf(m) === i);
 
   const bodyObj = {
@@ -1105,11 +1398,12 @@ async function callGeminiTranscribe({ apiKey, audioBase64, mimeType, prompt }) {
       },
     ],
     generationConfig: {
-      temperature: 0.1,
+      temperature: 0,
       responseMimeType: 'application/json',
       responseSchema: {
         type: 'OBJECT',
         properties: {
+          transcript: { type: 'STRING' },
           words: {
             type: 'ARRAY',
             items: {
@@ -1118,52 +1412,69 @@ async function callGeminiTranscribe({ apiKey, audioBase64, mimeType, prompt }) {
                 text: { type: 'STRING' },
                 start: { type: 'NUMBER' },
                 end: { type: 'NUMBER' },
+                emphasis: { type: 'STRING', enum: ['none', 'emphasize', 'spotlight'] },
               },
               required: ['text', 'start', 'end'],
             },
           },
         },
-        required: ['words'],
+        required: ['transcript', 'words'],
       },
     },
   };
 
   let lastErr = 'Gemini transcription failed';
   let lastStatus = 502;
+  const retryableModels = new Set();
 
-  for (const model of candidates) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 50000);
-    try {
-      const resp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(bodyObj),
-          signal: controller.signal,
+  for (let pass = 0; pass < 2; pass++) {
+    const passList = pass === 0 ? candidates : Array.from(retryableModels).slice(0, 4);
+    if (!passList.length) break;
+    if (pass === 1) {
+      await new Promise((resolve) => setTimeout(resolve, 900));
+    }
+    for (const model of passList) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 50000);
+      try {
+        const resp = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(bodyObj),
+            signal: controller.signal,
+          }
+        );
+        const txt = await resp.text();
+        if (!resp.ok) {
+          lastStatus = resp.status;
+          lastErr = txt.slice(0, 300);
+          if (resp.status === 429 || resp.status === 503 || resp.status === 500) {
+            retryableModels.add(model);
+            continue;
+          }
+          if (resp.status === 404 || resp.status === 400) {
+            continue;
+          }
+          throw Object.assign(new Error(lastErr), { statusCode: resp.status });
         }
-      );
-      const txt = await resp.text();
-      if (!resp.ok) {
-        lastStatus = resp.status;
-        lastErr = txt.slice(0, 300);
-        if (resp.status === 404 || resp.status === 429 || resp.status === 503 || resp.status === 500) {
-          continue;
+        const parsed = JSON.parse(txt);
+        const rawJsonText = parsed?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+        const resultObj = JSON.parse(rawJsonText);
+        return {
+          model,
+          transcript: typeof resultObj.transcript === 'string' ? resultObj.transcript : '',
+          words: resultObj.words || [],
+        };
+      } catch (err) {
+        if (err && err.statusCode && err.statusCode < 500 && err.statusCode !== 404 && err.statusCode !== 429) {
+          throw err;
         }
-        throw Object.assign(new Error(lastErr), { statusCode: resp.status });
+        lastErr = err && err.message ? err.message : String(err);
+      } finally {
+        clearTimeout(timer);
       }
-      const parsed = JSON.parse(txt);
-      const rawJsonText = parsed?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-      const resultObj = JSON.parse(rawJsonText);
-      return { model, words: resultObj.words || [] };
-    } catch (err) {
-      if (err && err.statusCode && err.statusCode < 500 && err.statusCode !== 404 && err.statusCode !== 429) {
-        throw err;
-      }
-      lastErr = err && err.message ? err.message : String(err);
-    } finally {
-      clearTimeout(timer);
     }
   }
 
@@ -1211,6 +1522,7 @@ app.post('/groza-api/transcribe', async (req, res) => {
 
     const wavInfo = analyzeWavRms(audioBuffer);
     const effectiveDur = durationSeconds > 0 ? durationSeconds : wavInfo ? wavInfo.dur : 0;
+    const regionHint = formatSpeechRegionsHint(wavInfo ? wavInfo.islands : []);
 
     const prompt = buildGeminiTranscribePrompt({
       language,
@@ -1218,21 +1530,63 @@ app.post('/groza-api/transcribe', async (req, res) => {
       translationLanguage: translationLanguage || null,
       enableEmojis,
       durationSeconds: effectiveDur,
+      islands: wavInfo ? wavInfo.islands : [],
     });
 
-    const out = await callGeminiTranscribe({
+    let out = await callGeminiTranscribe({
       apiKey,
       audioBase64: audioBuffer.toString('base64'),
       mimeType,
       prompt,
     });
 
-    const sanitized = sanitizeGeminiWords(out.words, effectiveDur);
-    const words = alignWordsToAcousticEnvelope(sanitized, wavInfo);
+    let sanitized = sanitizeGeminiWords(
+      reconcileTranscriptAndWords(out.transcript, out.words, effectiveDur),
+      effectiveDur
+    );
+
+    // Verify all substantial acoustic speech regions were covered (guards against stopping early at pauses)
+    if (regionHint && regionHint.regions.length) {
+      const missedRegions = regionHint.regions.filter(
+        (reg) =>
+          reg.end - reg.start >= 0.65 &&
+          !sanitized.some((w) => w.end >= reg.start - 0.15 && w.start <= reg.end + 0.15)
+      );
+      const rawLastEnd = sanitized.length ? sanitized[sanitized.length - 1].end : 0;
+      const truncatedTail = regionHint.lastActiveEnd - rawLastEnd >= 1.1;
+      if (missedRegions.length || truncatedTail) {
+        const uncoveredStr = (missedRegions.length
+          ? missedRegions.map((r) => `${r.start.toFixed(2)}s-${r.end.toFixed(2)}s`).join(', ')
+          : `${rawLastEnd.toFixed(2)}s-${regionHint.lastActiveEnd.toFixed(2)}s`);
+        const retryPrompt = `${prompt}\n\nCRITICAL CORRECTION: The previous pass missed spoken audio around [${uncoveredStr}]. Transcribe ALL speech from 0.00s through ${regionHint.lastActiveEnd.toFixed(2)}s without stopping early at pauses, including EVERY word from every spoken sentence.`;
+        try {
+          const retryOut = await callGeminiTranscribe({
+            apiKey,
+            audioBase64: audioBuffer.toString('base64'),
+            mimeType,
+            prompt: retryPrompt,
+          });
+          const retrySanitized = sanitizeGeminiWords(
+            reconcileTranscriptAndWords(retryOut.transcript, retryOut.words, effectiveDur),
+            effectiveDur
+          );
+          if (retrySanitized.length > sanitized.length) {
+            out = retryOut;
+            sanitized = retrySanitized;
+          }
+        } catch (retryErr) {
+          console.warn('[Groza Gemini] completeness retry skipped:', retryErr && retryErr.message);
+        }
+      }
+    }
+
+    const aligned = alignWordsToAcousticEnvelope(sanitized, wavInfo);
+    const words = applyAutoEmphasis(aligned);
     return res.json({
       ok: true,
       provider: 'gemini',
       model: out.model,
+      transcript: out.transcript,
       words,
       count: words.length,
     });
