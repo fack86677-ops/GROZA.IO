@@ -6,8 +6,11 @@
 }
 
 :root:has(.groza-dash-shell),
+:root:has(.groza-editor-shell),
 body:has(.groza-dash-shell),
-.groza-dash-shell {
+body:has(.groza-editor-shell),
+.groza-dash-shell,
+.groza-editor-shell {
   --background: 0 0% 0%;
   --foreground: 0 0% 92%;
   --card: 0 0% 7%;
@@ -56,15 +59,26 @@ body:has(.groza-dash-shell),
 .groza-dash-shell button,
 .groza-dash-shell input,
 .groza-dash-shell label,
-body:has(.groza-dash-shell) [role="dialog"],
-body:has(.groza-dash-shell) [role="dialog"] h2,
-body:has(.groza-dash-shell) [role="dialog"] h3,
-body:has(.groza-dash-shell) [role="dialog"] p,
-body:has(.groza-dash-shell) [role="dialog"] label,
-body:has(.groza-dash-shell) [role="dialog"] button,
-body:has(.groza-dash-shell) [role="dialog"] input,
-body:has(.groza-dash-shell) [role="listbox"],
-body:has(.groza-dash-shell) [role="menu"] {
+.groza-editor-shell header,
+.groza-editor-shell header *,
+.groza-editor-shell [role="navigation"] button,
+.groza-editor-shell [role="navigation"] span,
+.groza-editor-shell [role="tablist"] *,
+.groza-editor-shell [role="slider"] ~ *,
+.groza-editor-shell h1,
+.groza-editor-shell h2,
+.groza-editor-shell h3,
+.groza-editor-shell h4,
+.groza-editor-shell label,
+body:has(.groza-dash-shell, .groza-editor-shell) [role="dialog"],
+body:has(.groza-dash-shell, .groza-editor-shell) [role="dialog"] h2,
+body:has(.groza-dash-shell, .groza-editor-shell) [role="dialog"] h3,
+body:has(.groza-dash-shell, .groza-editor-shell) [role="dialog"] p,
+body:has(.groza-dash-shell, .groza-editor-shell) [role="dialog"] label,
+body:has(.groza-dash-shell, .groza-editor-shell) [role="dialog"] button,
+body:has(.groza-dash-shell, .groza-editor-shell) [role="dialog"] input,
+body:has(.groza-dash-shell, .groza-editor-shell) [role="listbox"],
+body:has(.groza-dash-shell, .groza-editor-shell) [role="menu"] {
   font-family: 'Space Grotesk', 'Noto Color Emoji', sans-serif;
 }
 
@@ -423,15 +437,15 @@ body:has(.groza-dash-shell) [role="menu"] {
 }
 
 /* =========================================================================
- * Obsidian & Lime Portals: Prepare Your Media Dialog, Select Lists & Menus
+ * Obsidian & Lime Portals: Dashboard + Editor Dialogs, Select Lists & Menus
  * ========================================================================= */
-body:has(.groza-dash-shell) div[data-state="open"][class*="bg-black/"] {
+body:has(.groza-dash-shell, .groza-editor-shell) div[data-state="open"][class*="bg-black/"] {
   background: rgba(0, 0, 0, 0.72) !important;
   backdrop-filter: blur(8px) !important;
   -webkit-backdrop-filter: blur(8px) !important;
 }
 
-body:has(.groza-dash-shell) [role="dialog"] {
+body:has(.groza-dash-shell, .groza-editor-shell) [role="dialog"] {
   background-color: #0e0e13 !important;
   background-image:
     radial-gradient(ellipse 60% 35% at 20% 0%, rgba(204, 255, 0, 0.085), transparent 72%),
@@ -445,18 +459,18 @@ body:has(.groza-dash-shell) [role="dialog"] {
   color: #ebebeb !important;
 }
 
-body:has(.groza-dash-shell) [role="dialog"] h2 {
+body:has(.groza-dash-shell, .groza-editor-shell) [role="dialog"] h2 {
   font-weight: 700 !important;
   letter-spacing: -0.04em !important;
   color: #ebebeb !important;
 }
 
-body:has(.groza-dash-shell) [role="dialog"] video,
-body:has(.groza-dash-shell) [role="dialog"] div:has(> video) {
+body:has(.groza-dash-shell, .groza-editor-shell) [role="dialog"] video,
+body:has(.groza-dash-shell, .groza-editor-shell) [role="dialog"] div:has(> video) {
   border-radius: 1.15rem !important;
 }
 
-body:has(.groza-dash-shell) [role="dialog"] [role="combobox"] {
+body:has(.groza-dash-shell, .groza-editor-shell) [role="dialog"] [role="combobox"] {
   background: rgba(255, 255, 255, 0.04) !important;
   border: 1px solid rgba(255, 255, 255, 0.12) !important;
   border-radius: 0.9rem !important;
@@ -464,49 +478,49 @@ body:has(.groza-dash-shell) [role="dialog"] [role="combobox"] {
   transition: border-color 0.2s, box-shadow 0.2s !important;
 }
 
-body:has(.groza-dash-shell) [role="dialog"] [role="combobox"]:hover,
-body:has(.groza-dash-shell) [role="dialog"] [role="combobox"][data-state="open"] {
+body:has(.groza-dash-shell, .groza-editor-shell) [role="dialog"] [role="combobox"]:hover,
+body:has(.groza-dash-shell, .groza-editor-shell) [role="dialog"] [role="combobox"][data-state="open"] {
   border-color: rgba(204, 255, 0, 0.48) !important;
   box-shadow: 0 0 20px rgba(204, 255, 0, 0.08) !important;
 }
 
 /* Toggle Switches inside Dialogs */
-body:has(.groza-dash-shell) [role="dialog"] [role="switch"] {
+body:has(.groza-dash-shell, .groza-editor-shell) [role="dialog"] [role="switch"] {
   background: rgba(255, 255, 255, 0.14) !important;
   border: 1px solid rgba(255, 255, 255, 0.12) !important;
 }
 
-body:has(.groza-dash-shell) [role="dialog"] [role="switch"][data-state="checked"] {
+body:has(.groza-dash-shell, .groza-editor-shell) [role="dialog"] [role="switch"][data-state="checked"] {
   background: #ccff00 !important;
   border-color: #ccff00 !important;
   box-shadow: 0 0 18px rgba(204, 255, 0, 0.42) !important;
 }
 
-body:has(.groza-dash-shell) [role="dialog"] [role="switch"][data-state="checked"] > span {
+body:has(.groza-dash-shell, .groza-editor-shell) [role="dialog"] [role="switch"][data-state="checked"] > span {
   background: #000000 !important;
 }
 
 /* Dialog Card Rows (Switches / Secondary Captions) */
-body:has(.groza-dash-shell) [role="dialog"] div[class*="border"][class*="rounded-"] {
+body:has(.groza-dash-shell, .groza-editor-shell) [role="dialog"] div[class*="border"][class*="rounded-"] {
   border-color: rgba(255, 255, 255, 0.10) !important;
 }
 
-body:has(.groza-dash-shell) [role="dialog"] .bg-primary\/10 {
+body:has(.groza-dash-shell, .groza-editor-shell) [role="dialog"] .bg-primary\/10 {
   background: rgba(204, 255, 0, 0.12) !important;
   border: 1px solid rgba(204, 255, 0, 0.24) !important;
 }
 
-body:has(.groza-dash-shell) [role="dialog"] .text-primary {
+body:has(.groza-dash-shell, .groza-editor-shell) [role="dialog"] .text-primary {
   color: #ccff00 !important;
 }
 
-body:has(.groza-dash-shell) [role="dialog"] .bg-primary {
+body:has(.groza-dash-shell, .groza-editor-shell) [role="dialog"] .bg-primary {
   background: #ccff00 !important;
   color: #000000 !important;
 }
 
 /* Primary Submit CTA inside Dialogs ("Generate Transcription ->") */
-body:has(.groza-dash-shell) [role="dialog"] button.bg-primary {
+body:has(.groza-dash-shell, .groza-editor-shell) [role="dialog"] button.bg-primary {
   background: #ccff00 !important;
   color: #000000 !important;
   font-weight: 700 !important;
@@ -516,19 +530,19 @@ body:has(.groza-dash-shell) [role="dialog"] button.bg-primary {
   transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s, opacity 0.2s !important;
 }
 
-body:has(.groza-dash-shell) [role="dialog"] button.bg-primary:hover {
+body:has(.groza-dash-shell, .groza-editor-shell) [role="dialog"] button.bg-primary:hover {
   transform: scale(1.025) translateY(-1px) !important;
   box-shadow: 0 0 40px rgba(204, 255, 0, 0.50) !important;
 }
 
-body:has(.groza-dash-shell) [role="dialog"] button.bg-primary * {
+body:has(.groza-dash-shell, .groza-editor-shell) [role="dialog"] button.bg-primary * {
   color: #000000 !important;
 }
 
 /* Language Selector & Command/Popover Dropdowns in Body Portal */
-body:has(.groza-dash-shell) [data-radix-popper-content-wrapper] > div,
-body:has(.groza-dash-shell) [role="listbox"],
-body:has(.groza-dash-shell) [role="menu"] {
+body:has(.groza-dash-shell, .groza-editor-shell) [data-radix-popper-content-wrapper] > div,
+body:has(.groza-dash-shell, .groza-editor-shell) [role="listbox"],
+body:has(.groza-dash-shell, .groza-editor-shell) [role="menu"] {
   background: rgba(14, 14, 19, 0.94) !important;
   backdrop-filter: blur(20px) !important;
   -webkit-backdrop-filter: blur(20px) !important;
@@ -538,32 +552,271 @@ body:has(.groza-dash-shell) [role="menu"] {
   color: #ebebeb !important;
 }
 
-body:has(.groza-dash-shell) [data-radix-popper-content-wrapper] [role="option"]:hover,
-body:has(.groza-dash-shell) [data-radix-popper-content-wrapper] [role="option"][data-highlighted],
-body:has(.groza-dash-shell) [data-radix-popper-content-wrapper] [role="option"][data-state="checked"],
-body:has(.groza-dash-shell) [role="menuitem"]:hover,
-body:has(.groza-dash-shell) [role="menuitem"][data-highlighted] {
+body:has(.groza-dash-shell, .groza-editor-shell) [data-radix-popper-content-wrapper] [role="option"]:hover,
+body:has(.groza-dash-shell, .groza-editor-shell) [data-radix-popper-content-wrapper] [role="option"][data-highlighted],
+body:has(.groza-dash-shell, .groza-editor-shell) [data-radix-popper-content-wrapper] [role="option"][data-state="checked"],
+body:has(.groza-dash-shell, .groza-editor-shell) [role="menuitem"]:hover,
+body:has(.groza-dash-shell, .groza-editor-shell) [role="menuitem"][data-highlighted] {
   background: rgba(204, 255, 0, 0.14) !important;
   color: #ccff00 !important;
   border-radius: 0.7rem !important;
 }
 
-body:has(.groza-dash-shell) [data-radix-popper-content-wrapper] input {
+body:has(.groza-dash-shell, .groza-editor-shell) [data-radix-popper-content-wrapper] input {
   background: rgba(0, 0, 0, 0.58) !important;
   border: 1px solid rgba(255, 255, 255, 0.14) !important;
   border-radius: 0.85rem !important;
   color: #ebebeb !important;
 }
 
-body:has(.groza-dash-shell) [data-radix-popper-content-wrapper] input:focus {
+body:has(.groza-dash-shell, .groza-editor-shell) [data-radix-popper-content-wrapper] input:focus {
   border-color: rgba(204, 255, 0, 0.55) !important;
 }
 
-body:has(.groza-dash-shell) [role="dialog"] div.text-xs.font-semibold,
-body:has(.groza-dash-shell) [data-radix-popper-content-wrapper] div[class*="text-muted-foreground"][class*="font-semibold"] {
+body:has(.groza-dash-shell, .groza-editor-shell) [role="dialog"] div.text-xs.font-semibold,
+body:has(.groza-dash-shell, .groza-editor-shell) [data-radix-popper-content-wrapper] div[class*="text-muted-foreground"][class*="font-semibold"] {
   font-family: 'JetBrains Mono', monospace !important;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   font-size: 10px !important;
 }
+
+/* =========================================================================
+ * Obsidian & Lime Video Editor Workspace (.groza-editor-shell)
+ * Preserves video canvas/caption font previews while styling all UI chrome.
+ * ========================================================================= */
+.groza-editor-shell {
+  background-color: #000000 !important;
+  background-image:
+    radial-gradient(ellipse 40% 34% at 10% 4%, rgba(204, 255, 0, 0.065), transparent 72%),
+    radial-gradient(ellipse 38% 34% at 92% 96%, rgba(16, 185, 129, 0.06), transparent 72%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px) !important;
+  background-size: 100% 100%, 100% 100%, 60px 60px, 60px 60px !important;
+  color: #ebebeb !important;
+}
+
+/* Top Editor Header Chrome */
+.groza-editor-shell header svg path[stroke="currentColor"],
+.groza-editor-shell header .stroke-primary {
+  stroke: #ccff00 !important;
+}
+
+.groza-editor-shell header button[size="sm"],
+.groza-editor-shell header button:not(:has(svg[class*="lucide-chevron"])):not(:first-child) {
+  border-radius: 9999px !important;
+}
+
+.groza-editor-shell button.bg-primary {
+  background: #ccff00 !important;
+  color: #000000 !important;
+  font-weight: 700 !important;
+  border-radius: 9999px !important;
+  border: 1px solid rgba(204, 255, 0, 0.85) !important;
+  box-shadow: 0 0 24px rgba(204, 255, 0, 0.28) !important;
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s !important;
+}
+
+.groza-editor-shell button.bg-primary:hover {
+  transform: scale(1.04) translateY(-1px) !important;
+  box-shadow: 0 0 36px rgba(204, 255, 0, 0.46) !important;
+}
+
+.groza-editor-shell button.bg-primary * {
+  color: #000000 !important;
+}
+
+/* Editor Glass Panels (Tool Rail, Captions Drawer, Inspector, Timeline) */
+.groza-editor-shell div.bg-zinc-900:not([class*="h-4"]):not([class*="w-4"]):not([class*="h-5"]),
+.groza-editor-shell div.bg-zinc-800:not([class*="h-4"]):not([class*="w-4"]):not([class*="h-5"]),
+.groza-editor-shell [role="navigation"],
+.groza-editor-shell [data-panel] > div.bg-card {
+  background: rgba(14, 14, 19, 0.86) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  border-radius: 1.25rem !important;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.65) !important;
+}
+
+/* Left Editor Tool Rail (Compact Vertical Fit for 800px Viewports) */
+.groza-editor-shell [role="navigation"] {
+  gap: 8px !important;
+  padding: 8px !important;
+}
+
+.groza-editor-shell [role="navigation"] > div:first-child {
+  row-gap: 4px !important;
+  gap: 4px !important;
+  padding: 6px 4px !important;
+  width: 64px !important;
+  overflow-y: auto !important;
+  scrollbar-width: none;
+}
+
+.groza-editor-shell [role="navigation"] > div:first-child button {
+  border-radius: 0.85rem !important;
+  padding: 4px 2px !important;
+  gap: 2px !important;
+  height: auto !important;
+  border: 1px solid transparent !important;
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s, border-color 0.2s, color 0.2s !important;
+}
+
+.groza-editor-shell [role="navigation"] > div:first-child button svg {
+  width: 15px !important;
+  height: 15px !important;
+}
+
+.groza-editor-shell [role="navigation"] > div:first-child button span {
+  font-size: 9.5px !important;
+  line-height: 1.1 !important;
+}
+
+.groza-editor-shell [role="navigation"] > div:first-child button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border-color: rgba(204, 255, 0, 0.25) !important;
+  transform: scale(1.03);
+}
+
+.groza-editor-shell [role="navigation"] > div:first-child button[aria-selected="true"] {
+  background: rgba(204, 255, 0, 0.13) !important;
+  border-color: rgba(204, 255, 0, 0.42) !important;
+  color: #ccff00 !important;
+  box-shadow: 0 0 20px rgba(204, 255, 0, 0.12) !important;
+}
+
+.groza-editor-shell [role="navigation"] > div:first-child button[aria-selected="true"] * {
+  color: #ccff00 !important;
+}
+
+/* Caption Tools Pill & Active Tab Highlights */
+.groza-editor-shell .text-primary {
+  color: #ccff00 !important;
+}
+
+.groza-editor-shell .bg-primary {
+  background: #ccff00 !important;
+  color: #000000 !important;
+}
+
+.groza-editor-shell .bg-primary\/10 {
+  background: rgba(204, 255, 0, 0.12) !important;
+  border-color: rgba(204, 255, 0, 0.28) !important;
+}
+
+.groza-editor-shell [role="tablist"] [role="tab"][data-state="active"] {
+  color: #ccff00 !important;
+  border-bottom-color: #ccff00 !important;
+}
+
+/* Inspector Switches, Range Thumbs (span) & Numeric Scrubber Inputs (input) */
+.groza-editor-shell [role="switch"][data-state="checked"] {
+  background: #ccff00 !important;
+  border-color: #ccff00 !important;
+  box-shadow: 0 0 14px rgba(204, 255, 0, 0.35) !important;
+}
+
+.groza-editor-shell [role="switch"][data-state="checked"] > span {
+  background: #000000 !important;
+}
+
+.groza-editor-shell span[role="slider"] {
+  background: #ccff00 !important;
+  border-color: #000000 !important;
+  box-shadow: 0 0 12px rgba(204, 255, 0, 0.45) !important;
+}
+
+.groza-editor-shell input[role="slider"],
+.groza-editor-shell input[aria-label="Number input"] {
+  background: rgba(0, 0, 0, 0.58) !important;
+  color: #ebebeb !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 0.75rem !important;
+  box-shadow: none !important;
+  font-family: 'JetBrains Mono', monospace !important;
+  font-weight: 500 !important;
+}
+
+.groza-editor-shell input[role="slider"]:focus,
+.groza-editor-shell input[aria-label="Number input"]:focus {
+  border-color: rgba(204, 255, 0, 0.65) !important;
+  box-shadow: 0 0 0 2px rgba(204, 255, 0, 0.16) !important;
+}
+
+.groza-editor-shell [data-orientation="horizontal"] > span > span.bg-primary {
+  background: linear-gradient(90deg, #ccff00, #10b981) !important;
+}
+
+/* Compact Timeline Toolbar Fit */
+.groza-editor-shell [role="separator"][aria-orientation="vertical"] {
+  margin-left: 2px !important;
+  margin-right: 2px !important;
+  height: 18px !important;
+}
+
+.groza-editor-shell div:has(> [aria-label="Content management"]) {
+  gap: 2px !important;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.groza-editor-shell div:has(> [aria-label="Content management"]) [role="group"][aria-label="View Mode"] > div {
+  width: 68px !important;
+  height: 28px !important;
+}
+
+.groza-editor-shell div:has(> [aria-label="Content management"]) [role="group"][aria-label="Content management"],
+.groza-editor-shell div:has(> [aria-label="Content management"]) [role="group"][aria-label="Clip operations"] {
+  gap: 2px !important;
+}
+
+.groza-editor-shell div:has(> [aria-label="Content management"]) button:not([class*="w-1/2"]) {
+  width: 28px !important;
+  min-width: 28px !important;
+  height: 28px !important;
+  padding: 0 !important;
+}
+
+.groza-editor-shell div:has(> [aria-label="Content management"]) > div:last-child {
+  gap: 4px !important;
+}
+
+.groza-editor-shell div:has(> [aria-label="Content management"]) .w-\[100px\] {
+  width: 56px !important;
+}
+
+.groza-editor-shell div:has(> [aria-label="Content management"]) > div:last-child svg {
+  width: 15px !important;
+  height: 15px !important;
+}
+
+/* Timeline WORD/LINE Sliding Neon Pill & Mono Timestamps */
+.groza-editor-shell div.w-\[calc\(50\%-4px\)\].bg-zinc-200 {
+  background: #ccff00 !important;
+  box-shadow: 0 0 16px rgba(204, 255, 0, 0.35) !important;
+}
+
+.groza-editor-shell button[aria-pressed="true"].text-zinc-900,
+.groza-editor-shell button[aria-pressed="true"].text-zinc-900 * {
+  color: #000000 !important;
+  font-weight: 700 !important;
+}
+
+.groza-editor-shell button[aria-pressed="true"],
+.groza-editor-shell [aria-label="Content management"] button {
+  border-radius: 9999px !important;
+}
+
+.groza-editor-shell button[aria-pressed="true"]:not([class*="w-1/2"]) {
+  background: rgba(204, 255, 0, 0.16) !important;
+  border: 1px solid rgba(204, 255, 0, 0.42) !important;
+  color: #ccff00 !important;
+}
+
+.groza-editor-shell span[class*="tracking-widest"],
+.groza-editor-shell div.text-\[10px\] {
+  font-family: 'JetBrains Mono', monospace !important;
+}
+
 
