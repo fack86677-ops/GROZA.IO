@@ -921,9 +921,165 @@ function sanitizeGeminiWords(rawWords, durationSeconds) {
       start: Number(start.toFixed(3)),
       end: Number(end.toFixed(3)),
     });
-    cursor = start;
+    cursor = end;
   }
   return cleaned;
+}
+
+function analyzeWavRms(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 44) return null;
+  if (buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WAVE') return null;
+  const sr = buf.readUInt32LE(24) || 16000;
+  const ch = buf.readUInt16LE(22) || 1;
+  const bits = buf.readUInt16LE(34) || 16;
+  if (bits !== 16) return null;
+  const align = (bits / 8) * ch;
+  let off = 12;
+  let ds = -1;
+  let dsz = 0;
+  while (off + 8 <= buf.length) {
+    const id = buf.toString('ascii', off, off + 4);
+    const sz = buf.readUInt32LE(off + 4);
+    if (id === 'data') {
+      ds = off + 8;
+      dsz = Math.min(sz, buf.length - ds);
+      break;
+    }
+    off += 8 + sz + (sz & 1);
+  }
+  if (ds < 0 || dsz <= 0) return null;
+
+  const totalFrames = Math.floor(dsz / align);
+  const winFrames = Math.max(1, Math.floor(sr * 0.01)); // 10ms analysis frame
+  const bins = [];
+  for (let f = 0; f < totalFrames; f += winFrames) {
+    let sumSq = 0;
+    let count = 0;
+    const endF = Math.min(totalFrames, f + winFrames);
+    for (let i = f; i < endF; i++) {
+      const sample = buf.readInt16LE(ds + i * align) / 32768;
+      sumSq += sample * sample;
+      count++;
+    }
+    bins.push({ t0: f / sr, t1: endF / sr, rms: Math.sqrt(sumSq / Math.max(1, count)) });
+  }
+  if (!bins.length) return null;
+
+  const sorted = bins.map((b) => b.rms).sort((a, b) => a - b);
+  const floor = sorted[Math.floor(sorted.length * 0.12)] || 0;
+  const p95 = sorted[Math.floor(sorted.length * 0.95)] || 0.05;
+  const thr = Math.max(0.010, floor * 2.2, p95 * 0.075);
+
+  const rawActive = bins.map((b) => b.rms >= thr);
+  const active = rawActive.slice();
+  let lastTrue = -999;
+  for (let i = 0; i < rawActive.length; i++) {
+    if (rawActive[i]) {
+      if (i - lastTrue > 1 && i - lastTrue <= 10) {
+        for (let k = lastTrue + 1; k < i; k++) active[k] = true;
+      }
+      lastTrue = i;
+    }
+  }
+  for (let i = 0; i < active.length; i++) {
+    if (!active[i]) continue;
+    let j = i;
+    while (j < active.length && active[j]) j++;
+    if (j - i < 3) {
+      for (let k = i; k < j; k++) active[k] = false;
+    }
+    i = j - 1;
+  }
+
+  const islands = [];
+  for (let i = 0; i < active.length; i++) {
+    if (!active[i]) continue;
+    let j = i;
+    while (j < active.length && active[j]) j++;
+    islands.push({ start: bins[i].t0, end: bins[j - 1].t1 });
+    i = j - 1;
+  }
+
+  let totalW = 0;
+  const cumW = [0];
+  for (let i = 0; i < bins.length; i++) {
+    const w = active[i] ? Math.pow(Math.max(bins[i].rms, thr * 0.6), 0.55) : 0;
+    totalW += w;
+    cumW.push(totalW);
+  }
+  return { dur: totalFrames / sr, bins, active, islands, cumW, totalW };
+}
+
+function syllableWeight(word) {
+  const clean = String(word || '').replace(/[^\p{L}\p{N}]/gu, '');
+  const vowels = clean.match(/[aeiouy\u0905-\u0914\u093e-\u094c]+/gi);
+  const base = Math.max(1, vowels ? vowels.length : Math.ceil(clean.length / 2.5));
+  return base + 0.35 * Math.min(8, clean.length);
+}
+
+function alignWordsToAcousticEnvelope(words, wavInfo) {
+  if (!words.length || !wavInfo || !wavInfo.islands.length || wavInfo.totalW <= 0) {
+    return words;
+  }
+  const vStart = wavInfo.islands[0].start;
+  const vEnd = wavInfo.islands[wavInfo.islands.length - 1].end;
+  const gStart = words[0].start;
+  const gEnd = Math.max(gStart + 0.12, words[words.length - 1].end);
+  const gSpan = gEnd - gStart;
+
+  const weights = words.map((w) => syllableWeight(w.text));
+  const sumW = weights.reduce((a, b) => a + b, 0) || 1;
+  let cumSyl = 0;
+
+  function activeTimeAtFrac(frac) {
+    if (frac <= 0) return vStart;
+    if (frac >= 1) return vEnd;
+    const target = frac * wavInfo.totalW;
+    for (let i = 0; i < wavInfo.bins.length; i++) {
+      if (wavInfo.cumW[i + 1] >= target && wavInfo.active[i]) {
+        const w0 = wavInfo.cumW[i];
+        const w1 = wavInfo.cumW[i + 1];
+        const loc = w1 > w0 ? (target - w0) / (w1 - w0) : 0;
+        return wavInfo.bins[i].t0 + loc * (wavInfo.bins[i].t1 - wavInfo.bins[i].t0);
+      }
+    }
+    return vEnd;
+  }
+
+  function clampIntoActive(t) {
+    for (const isl of wavInfo.islands) {
+      if (t >= isl.start && t <= isl.end) return t;
+      if (t < isl.start) return isl.start;
+    }
+    return vEnd;
+  }
+
+  let cursor = vStart;
+  return words.map((w, idx) => {
+    const fG0 = (w.start - gStart) / gSpan;
+    const fG1 = (w.end - gStart) / gSpan;
+    const fS0 = cumSyl / sumW;
+    cumSyl += weights[idx];
+    const fS1 = cumSyl / sumW;
+
+    const f0 = 0.55 * fS0 + 0.45 * fG0;
+    const f1 = 0.55 * fS1 + 0.45 * fG1;
+
+    let start = Math.max(cursor, clampIntoActive(activeTimeAtFrac(f0)));
+    if (start > vEnd - 0.05) start = Math.max(cursor, vEnd - 0.05);
+    let end = Math.max(start + 0.055, activeTimeAtFrac(Math.max(f0 + 0.012, f1)));
+    const sIsl = wavInfo.islands.find((isl) => start >= isl.start && start <= isl.end);
+    if (sIsl && end > sIsl.end) {
+      end = Math.max(start + 0.055, sIsl.end);
+    }
+    end = Math.min(wavInfo.dur, Math.max(start + 0.05, end));
+    cursor = end;
+    return {
+      text: w.text,
+      start: Number(start.toFixed(3)),
+      end: Number(end.toFixed(3)),
+    };
+  });
 }
 
 async function callGeminiTranscribe({ apiKey, audioBase64, mimeType, prompt }) {
@@ -1053,12 +1209,15 @@ app.post('/groza-api/transcribe', async (req, res) => {
       return res.status(400).json({ ok: false, error: 'Valid audio payload is required' });
     }
 
+    const wavInfo = analyzeWavRms(audioBuffer);
+    const effectiveDur = durationSeconds > 0 ? durationSeconds : wavInfo ? wavInfo.dur : 0;
+
     const prompt = buildGeminiTranscribePrompt({
       language,
       scriptLanguage,
       translationLanguage: translationLanguage || null,
       enableEmojis,
-      durationSeconds,
+      durationSeconds: effectiveDur,
     });
 
     const out = await callGeminiTranscribe({
@@ -1068,7 +1227,8 @@ app.post('/groza-api/transcribe', async (req, res) => {
       prompt,
     });
 
-    const words = sanitizeGeminiWords(out.words, durationSeconds);
+    const sanitized = sanitizeGeminiWords(out.words, effectiveDur);
+    const words = alignWordsToAcousticEnvelope(sanitized, wavInfo);
     return res.json({
       ok: true,
       provider: 'gemini',

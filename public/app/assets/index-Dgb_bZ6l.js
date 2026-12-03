@@ -1155,16 +1155,71 @@ Please use green screen option for longer videos.`;if(!i)return b?`You have no a
     off+=8+csz+(csz&1);
   }
   if(dataStart<0||dataSize<=0)return null;
-  let totalSec=dataSize/br,maxBytes=Math.max(align,Math.floor(chunkSecs*br/align)*align),chunks=[];
-  for(let pos=0;pos<dataSize;pos+=maxBytes){
-    let len=Math.min(maxBytes,dataSize-pos),out=new ArrayBuffer(44+len),ov=new DataView(out);
+  let totalFrames=Math.floor(dataSize/align),totalSec=totalFrames/sr;
+  let sliceWav=(startSec,endSec)=>{
+    let sb=Math.max(0,Math.floor(startSec*br/align)*align);
+    let eb=Math.min(dataSize,Math.ceil(endSec*br/align)*align);
+    let len=Math.max(align,eb-sb),out=new ArrayBuffer(44+len),ov=new DataView(out);
     ov.setUint32(0,1380533830,!1);ov.setUint32(4,36+len,!0);ov.setUint32(8,1463899717,!1);
     ov.setUint32(12,1718449184,!1);ov.setUint32(16,16,!0);ov.setUint16(20,1,!0);
     ov.setUint16(22,ch,!0);ov.setUint32(24,sr,!0);ov.setUint32(28,br,!0);
     ov.setUint16(32,align,!0);ov.setUint16(34,bits,!0);
     ov.setUint32(36,1684108385,!1);ov.setUint32(40,len,!0);
-    new Uint8Array(out,44).set(new Uint8Array(buf,dataStart+pos,len));
-    chunks.push({blob:new Blob([out],{type:"audio/wav"}),mimeType:"audio/wav",offset:pos/br,duration:len/br});
+    new Uint8Array(out,44).set(new Uint8Array(buf,dataStart+sb,len));
+    return{blob:new Blob([out],{type:"audio/wav"}),mimeType:"audio/wav",offset:sb/br,duration:len/br};
+  };
+  // Build 10ms RMS energy bins so chunks split cleanly on real silence / energy valleys (prevents Gemini drift)
+  let winF=Math.max(1,Math.floor(sr*0.01)),bins=[];
+  if(bits===16){
+    for(let f=0;f<totalFrames;f+=winF){
+      let endF=Math.min(totalFrames,f+winF),s2=0,cnt=0;
+      for(let i=f;i<endF;i++){let smp=v.getInt16(dataStart+i*align,!0)/32768;s2+=smp*smp;cnt++;}
+      bins.push({t0:f/sr,t1:endF/sr,rms:Math.sqrt(s2/Math.max(1,cnt))});
+    }
+  }
+  let groups=[];
+  if(bins.length){
+    let srt=bins.map(b=>b.rms).sort((a,b)=>a-b);
+    let fl=srt[Math.floor(srt.length*0.12)]||0,p95=srt[Math.floor(srt.length*0.95)]||0.05;
+    let thr=Math.max(0.010,fl*2.2,p95*0.075),act=bins.map(b=>b.rms>=thr),lt=-999;
+    for(let i=0;i<act.length;i++){
+      if(act[i]){if(i-lt>1&&i-lt<=10){for(let k=lt+1;k<i;k++)act[k]=!0;}lt=i;}
+    }
+    let isls=[];
+    for(let i=0;i<act.length;i++){
+      if(!act[i])continue;let j=i;while(j<act.length&&act[j])j++;
+      if(j-i>=3)isls.push({start:bins[i].t0,end:bins[j-1].t1});
+      i=j-1;
+    }
+    for(let isl of isls){
+      if(isl.end-isl.start<=chunkSecs+1.2){
+        let last=groups[groups.length-1];
+        if(last&&(isl.end-last.start)<=chunkSecs&&(isl.start-last.end)<=0.42){last.end=isl.end;}
+        else{groups.push({start:isl.start,end:isl.end});}
+      }else{
+        // Continuous rapid speech without pauses: split at minimum RMS energy valley every ~chunkSecs
+        let curT=isl.start;
+        while(curT<isl.end){
+          if(isl.end-curT<=chunkSecs+1.2){groups.push({start:curT,end:isl.end});break;}
+          let targetT=curT+chunkSecs,loI=Math.max(0,Math.floor((targetT-0.9)/0.01)),hiI=Math.min(bins.length-1,Math.ceil((targetT+0.9)/0.01));
+          let bestT=targetT,bestR=Infinity;
+          for(let k=loI;k<=hiI;k++){if(bins[k].rms<bestR){bestR=bins[k].rms;bestT=bins[k].t0;}}
+          groups.push({start:curT,end:bestT});
+          curT=bestT;
+        }
+      }
+    }
+  }
+  let chunks=[];
+  if(groups.length){
+    for(let idx=0;idx<groups.length;idx++){
+      let g=groups[idx],prevEnd=idx>0?groups[idx-1].end:0,nextStart=idx+1<groups.length?groups[idx+1].start:totalSec;
+      let padS=Math.max(prevEnd,g.start-0.045),padE=Math.min(nextStart,g.end+0.055);
+      if(padE-padS<0.08)padE=Math.min(totalSec,padS+0.12);
+      chunks.push(sliceWav(padS,padE));
+    }
+  }else{
+    for(let t=0;t<totalSec;t+=40)chunks.push(sliceWav(t,Math.min(totalSec,t+40)));
   }
   return{chunks,audioSeconds:totalSec};
 }
@@ -1172,7 +1227,7 @@ async function __grozaGeminiTranscribe({file:e,payload:n,signal:r,onProgress:i})
   i({phase:"download",progress:0.35});
   let chunks=[],audioSeconds=0;
   try{
-    let wb=await Nkn(e,r),ab=await wb.arrayBuffer(),parsed=__grozaMakeWavChunks(ab,50);
+    let wb=await Nkn(e,r),ab=await wb.arrayBuffer(),parsed=__grozaMakeWavChunks(ab,15);
     if(parsed&&parsed.chunks.length){chunks=parsed.chunks;audioSeconds=parsed.audioSeconds;}
     else{chunks=[{blob:wb,mimeType:"audio/wav",offset:0,duration:0}];}
   }catch(ex){
@@ -1181,37 +1236,48 @@ async function __grozaGeminiTranscribe({file:e,payload:n,signal:r,onProgress:i})
     else throw ex;
   }
   i({phase:"transcribe",progress:0.4});
-  let t0=performance.now(),allWords=[],usedModel="gemini";
-  for(let idx=0;idx<chunks.length;idx++){
-    let ch=chunks[idx];
-    let resp=await fetch("/groza-api/transcribe",{
-      method:"POST",
-      signal:r,
-      headers:{
-        "Content-Type":ch.mimeType,
-        "X-Groza-Language":String(n.rawLanguage||n.spokenLanguage||"en"),
-        "X-Groza-Script":String(n.scriptLanguage||"native"),
-        "X-Groza-Duration":ch.duration>0?ch.duration.toFixed(2):"",
-        "X-Groza-Translate":n.translationLanguage?String(n.translationLanguage):"",
-        "X-Groza-Emojis":n.enableEmojis?"1":"0"
-      },
-      body:ch.blob
-    });
-    let data=await resp.json().catch(()=>({}));
-    if(!resp.ok||!data.ok||!Array.isArray(data.words)){
-      throw new Error(data.error||("Gemini HTTP "+resp.status));
+  let t0=performance.now(),usedModel="gemini",results=Array(chunks.length),nextIdx=0,doneCount=0;
+  let worker=async()=>{
+    while(nextIdx<chunks.length){
+      let idx=nextIdx++;
+      let ch=chunks[idx];
+      let resp=await fetch("/groza-api/transcribe",{
+        method:"POST",
+        signal:r,
+        headers:{
+          "Content-Type":ch.mimeType,
+          "X-Groza-Language":String(n.rawLanguage||n.spokenLanguage||"en"),
+          "X-Groza-Script":String(n.scriptLanguage||"native"),
+          "X-Groza-Duration":ch.duration>0?ch.duration.toFixed(2):"",
+          "X-Groza-Translate":n.translationLanguage?String(n.translationLanguage):"",
+          "X-Groza-Emojis":n.enableEmojis?"1":"0"
+        },
+        body:ch.blob
+      });
+      let data=await resp.json().catch(()=>({}));
+      if(!resp.ok||!data.ok||!Array.isArray(data.words)){
+        throw new Error(data.error||("Gemini HTTP "+resp.status));
+      }
+      if(data.model)usedModel=data.model;
+      results[idx]={offset:ch.offset,words:data.words};
+      doneCount++;
+      i({phase:"transcribe",progress:doneCount/chunks.length});
     }
-    if(data.model)usedModel=data.model;
-    for(let w of data.words){
+  };
+  await Promise.all(Array.from({length:Math.min(3,chunks.length)},()=>worker()));
+  let allWords=[],cursor=0;
+  for(let part of results){
+    if(!part)continue;
+    for(let w of part.words){
       let txt=String(w.text||"").trim();
       if(!txt)continue;
-      let st=Math.max(0,(Number(w.start)||0)+ch.offset);
-      let en=Math.max(st+0.05,(Number(w.end)||st+0.2)+ch.offset);
+      let st=Math.max(cursor,(Number(w.start)||0)+part.offset);
+      let en=Math.max(st+0.05,(Number(w.end)||st+0.2)+part.offset);
       allWords.push({text:txt,start:Number(st.toFixed(3)),end:Number(en.toFixed(3))});
+      cursor=en;
     }
-    i({phase:"transcribe",progress:(idx+1)/chunks.length});
   }
-  console.info("[Groza Gemini] transcribed",allWords.length,"words via",usedModel);
+  console.info("[Groza Gemini] transcribed",allWords.length,"words via",usedModel,"across",chunks.length,"utterance chunk(s)");
   return{words:allWords,audioSeconds,runSeconds:(performance.now()-t0)/1e3,downloadSeconds:0,modelCached:!0,model:usedModel};
 }
 async function Lkn({file:e,uuid:t,payload:n,signal:r,onProgress:i}){
